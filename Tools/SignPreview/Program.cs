@@ -129,7 +129,7 @@ namespace TurkishSignBuilder.Tools
         {
             foreach (RoadTheme theme in Enum.GetValues(typeof(RoadTheme)))
             {
-                foreach (SignTemplate template in Enum.GetValues(typeof(SignTemplate)))
+                foreach (var template in new[] { SignTemplate.LaneOverhead, SignTemplate.ExitDiverge, SignTemplate.DistanceKm })
                 {
                     var config = CreateSample(theme, template);
                     config.Theme = theme;
@@ -163,6 +163,10 @@ namespace TurkishSignBuilder.Tools
             });
             foreach (var portal in CreatePortalSamples())
                 yield return portal;
+            foreach (var sample in CreateNameSamples())
+                yield return sample;
+            foreach (BuiltInPreset preset in Enum.GetValues(typeof(BuiltInPreset)))
+                yield return Extra("Preset_" + preset, SignPresets.Create(preset));
 
             yield return Extra("Extra_TurkishGlyphs", new SignConfig
             {
@@ -261,6 +265,60 @@ namespace TurkishSignBuilder.Tools
             yield return Portal("Portal_Single_Straight", Bay(3, blue, ArrowType.Straight, "D.100", "Sakarya"));
         }
 
+        /// <summary>Meskûn mahal, tünel, viyadük ve köprü levhaları ile turistik zemin ve kutular.</summary>
+        private static IEnumerable<KeyValuePair<string, SignConfig>> CreateNameSamples()
+        {
+            const RoadTheme green = RoadTheme.HighwayGreen, blue = RoadTheme.StateRoadBlue, white = RoadTheme.UrbanWhite, brown = RoadTheme.TouristBrown;
+
+            yield return Settlement("Settlement_Full", "Ankara", "5864049", "938");
+            yield return Settlement("Settlement_NameOnly", "Nallıhan", "", "");
+            yield return Settlement("Settlement_PopulationOnly", "İğneada", "2.150", "");
+            yield return Settlement("Settlement_ElevationOnly", "Şavşat", "", "1100 m");
+            yield return Settlement("Settlement_Short", "Of", "43000", "10");
+            yield return Settlement("Settlement_Long", "Mustafakemalpaşa Çeltikçi", "1250", "25");
+            yield return Settlement("Settlement_Glyphs", "ğüşiöçı ĞÜŞİÖÇ", "", "");
+            yield return Settlement("Settlement_Empty", "", "", "");
+            yield return Settlement("SettlementEnd_NameOnly", "Sarıyar", "", "", true);
+            yield return Settlement("SettlementEnd_Full", "Kırıkkale", "283053", "747", true);
+            yield return Settlement("SettlementEnd_Short", "Of", "", "10", true);
+
+            yield return Structure("Structure_Tunnel_Green", green, StructureFigure.Tunnel, "Hereke Tüneli", "1250");
+            yield return Structure("Structure_Tunnel_Blue", blue, StructureFigure.Tunnel, "Ovit Tüneli", "14346 m");
+            yield return Structure("Structure_Tunnel_White", white, StructureFigure.Tunnel, "Dolmabahçe Bomonti Tüneli", "2310");
+            yield return Structure("Structure_Tunnel_Brown", brown, StructureFigure.Tunnel, "Kapuzbaşı Tüneli", "");
+            yield return Structure("Structure_Bridge_Green", green, StructureFigure.Bridge, "15 Temmuz Şehitler Köprüsü", "1560");
+            yield return Structure("Structure_Bridge_Blue", blue, StructureFigure.Bridge, "Fatih Köprüsü", "1510");
+            yield return Structure("Structure_Bridge_White", white, StructureFigure.Bridge, "Galata Köprüsü", "490");
+            yield return Structure("Structure_Bridge_Brown", brown, StructureFigure.Bridge, "Malabadi", "");
+            yield return Structure("Structure_Viaduct_Green", green, StructureFigure.None, "Ortaköy Viyadüğü", "400");
+            yield return Structure("Structure_Viaduct_White", white, StructureFigure.None, "Beylerderesi | Viyadüğü", "2,5 km");
+            yield return Structure("Structure_LengthOnly", green, StructureFigure.Tunnel, "", "750");
+            yield return Structure("Structure_Empty", blue, StructureFigure.None, "", "");
+
+            yield return Portal("Brown_Bays",
+                Bay(2, blue, ArrowType.DownLane, "D.550", "Çanakkale"),
+                Bay(1, brown, ArrowType.ExitRight, "", "Truva Ören Yeri").With("500 m", "K4"));
+            yield return Portal("Brown_Boxes",
+                Bay(1, blue, ArrowType.DownLane, Block(null, "D.300", "Nevşehir"), Block(brown, "", "Göreme")),
+                Bay(1, green, ArrowType.ExitRight, Block(null, "O-21", "Aksaray"), Block(brown, "", "Ihlara Vadisi")),
+                Bay(1, white, ArrowType.ExitRight, Block(null, "", "Ürgüp"), Block(brown, "", "Peribacaları")),
+                Bay(1, brown, ArrowType.ExitRight, Block(null, "", "Kapadokya"), Block(white, "", "[hastane] Hastane"), Block(green, "O-21", "Adana")));
+            yield return Extra("SubBox_Blue_Brown", new SignConfig
+            {
+                Theme = blue, SubBoxTheme = brown, Template = SignTemplate.ExitDiverge, ExitDistance = "500 m", RoadCode = "D.550", Destinations = { "Selçuk" }, SubPanelDestinations = { "Efes Antik Kenti" },
+            });
+        }
+
+        private static KeyValuePair<string, SignConfig> Settlement(string name, string place, string population, string elevation, bool end = false)
+        {
+            return Extra(name, new SignConfig { Template = SignTemplate.Settlement, PlaceName = place, Population = population, Elevation = elevation, IsSettlementEnd = end });
+        }
+
+        private static KeyValuePair<string, SignConfig> Structure(string name, RoadTheme theme, StructureFigure figure, string title, string length)
+        {
+            return Extra(name, new SignConfig { Template = SignTemplate.StructureInfo, Theme = theme, StructureFigure = figure, StructureName = title, StructureLength = length });
+        }
+
         private static KeyValuePair<string, SignConfig> Portal(string name, params SignPanelConfig[] panels)
         {
             var config = new SignConfig { Carrier = CarrierType.FullGantry, Template = SignTemplate.LaneOverhead };
@@ -316,6 +374,12 @@ namespace TurkishSignBuilder.Tools
                     return new SignConfig { LaneCount = 2, Destinations = { "Çağlayan | Şişli", "| Mecidiyeköy" } };
                 case RoadTheme.UrbanWhite when template == SignTemplate.ExitDiverge:
                     return new SignConfig { SubBoxTheme = RoadTheme.HighwayGreen, SubPanelDestinations = { "FSM Köp.", "2.Çevreyolu [köprü]", "YSS Köp." } };
+                case RoadTheme.TouristBrown when template == SignTemplate.LaneOverhead:
+                    return new SignConfig { LaneCount = 2, Destinations = { "Efes | Meryem Ana" } };
+                case RoadTheme.TouristBrown when template == SignTemplate.ExitDiverge:
+                    return new SignConfig { RoadCode = "D.550", Destinations = { "Pamukkale", "Hierapolis" }, SubBoxTheme = RoadTheme.StateRoadBlue, SubPanelDestinations = { "Denizli" } };
+                case RoadTheme.TouristBrown:
+                    return new SignConfig { Destinations = { "Nemrut Dağı 42", "Truva 5" } };
                 default:
                     return new SignConfig { RoadCode = "D.100 E.80", Destinations = { "Göztepe 3", "Üsküdar 11", "Beşiktaş 14 km" } };
             }

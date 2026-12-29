@@ -13,7 +13,7 @@ namespace TurkishSignBuilder
 
         public static ILog log = LogManager.GetLogger($"{nameof(TurkishSignBuilder)}.{nameof(Mod)}").SetShowsErrorsInUI(false);
 
-        private TurkishSignBuilderSettings m_Settings;
+        internal static TurkishSignBuilderSettings Settings { get; private set; }
 
         /// <summary>Geçerli arayüz dili ve dil seçimi.</summary>
         internal static ModLocalization Localization { get; private set; }
@@ -25,10 +25,10 @@ namespace TurkishSignBuilder
             if (GameManager.instance.modManager.TryGetExecutableAsset(this, out var asset))
                 log.Info($"{LogPrefix} Current mod asset at {asset.path}");
 
-            m_Settings = new TurkishSignBuilderSettings(this);
-            m_Settings.RegisterInOptionsUI();
-            AssetDatabase.global.LoadSettings(nameof(TurkishSignBuilder), m_Settings, new TurkishSignBuilderSettings(this));
-            Localization = new ModLocalization(GameManager.instance.localizationManager, m_Settings);
+            Settings = new TurkishSignBuilderSettings(this);
+            Settings.RegisterInOptionsUI();
+            AssetDatabase.global.LoadSettings(nameof(TurkishSignBuilder), Settings, new TurkishSignBuilderSettings(this));
+            Localization = new ModLocalization(GameManager.instance.localizationManager, Settings);
 
             // Hiçbir evrede güncellenmez; oyun serileştirilecek sistemleri dünyadaki tüm sistemler arasından bulur.
             updateSystem.World.GetOrCreateSystemManaged<SignSaveSystem>();
@@ -42,8 +42,8 @@ namespace TurkishSignBuilder
             log.Info($"{LogPrefix} {nameof(OnDispose)}");
             Localization?.Dispose();
             Localization = null;
-            m_Settings?.UnregisterInOptionsUI();
-            m_Settings = null;
+            Settings?.UnregisterInOptionsUI();
+            Settings = null;
         }
     }
 }

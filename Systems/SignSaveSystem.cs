@@ -61,7 +61,7 @@ namespace TurkishSignBuilder.Systems
                     m_Unreadable = data;
 
                 m_RenderSystem.Restore(content.Signs);
-                Mod.log.Info($"{Mod.LogPrefix} {content.Signs.Count} signs read from the save ({data.Length} bytes)");
+                Mod.log.Info($"{Mod.LogPrefix} {content.Signs.Count} signs read from the save ({data.Length} bytes, schema {content.Version})");
             }
             catch (Exception exception)
             {

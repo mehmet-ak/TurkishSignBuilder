@@ -13,6 +13,15 @@ namespace TurkishSignBuilder.Rendering
         public static readonly SignColor Blue = SignColor.Parse("#00408C");
         public static readonly SignColor Orange = SignColor.Parse("#DD7500");
 
+        /// <summary>
+        /// Turistik levha zemini. KGM kitabındaki B-5b örneğinin (#916427) tonudur; beyaz yazıyla kontrast 5,2'den 7,1'e
+        /// çıksın diye koyulaştırılmıştır.
+        /// </summary>
+        public static readonly SignColor Brown = SignColor.Parse("#7A4F1F");
+
+        /// <summary>Meskûn mahal sonu şeridi (B-10).</summary>
+        public static readonly SignColor EndStripe = SignColor.Parse("#E32322");
+
         /// <summary>Beyaz levha zemini. Referans #FFFFFF'tir; 3D PBR aydınlatmada parlamaması için bilerek kırılmıştır.</summary>
         public static readonly SignColor UrbanGround = SignColor.Parse("#F5F5F5");
 
@@ -21,6 +30,8 @@ namespace TurkishSignBuilder.Rendering
         public const double RoadsideTracking = 0.08;
         public const double DistanceTracking = 0.27;
         public const double DistanceDigitTracking = 0.45;
+        /// <summary>Meskûn mahal, tünel, viyadük ve köprü isim levhaları.</summary>
+        public const double NameTracking = 0.4;
         public const double BadgeTracking = 0.33;
         public const double MotorwayBadgeTracking = 0.17;
 
@@ -52,6 +63,9 @@ namespace TurkishSignBuilder.Rendering
         public static readonly FrameSpec OverheadFrame = new FrameSpec(0.15, 0.196, 0.486);
         public static readonly FrameSpec RoadsideFrame = new FrameSpec(0.17, 0.22, 0.53);
         public static readonly FrameSpec DistanceFrame = new FrameSpec(0.165, 0.157, 0.47);
+
+        /// <summary>İsim levhası altındaki uzunluk panelinin çerçevesi.</summary>
+        public static readonly FrameSpec LengthFrame = new FrameSpec(0.17, 0.23, 0.5);
 
         /// <summary>Portalda yan yana iki levha arasındaki boşluk (ref_otoyol_portal, ref_devlet_yolu_yon).</summary>
         public const double PortalGap = 0.28;
@@ -144,6 +158,8 @@ namespace TurkishSignBuilder.Rendering
                     return new ThemeStyle(Green, SignColor.White, SignFont.Bold, 0.16);
                 case RoadTheme.StateRoadBlue:
                     return new ThemeStyle(Blue, SignColor.White, SignFont.Bold, 0.27);
+                case RoadTheme.TouristBrown:
+                    return new ThemeStyle(Brown, SignColor.White, SignFont.Bold, 0.27);
                 default:
                     return new ThemeStyle(UrbanGround, SignColor.Black, SignFont.SemiBold, 0.06);
             }

@@ -6,12 +6,15 @@ using UnityEngine;
 
 namespace TurkishSignBuilder.Geometry.Unity
 {
-    /// <summary>Bir config'in plaka dokuları ve malzemeleri; aynı görünen tüm tabelalar paylaşır.</summary>
+    /// <summary>
+    /// Bir config'in plaka dokuları ve malzemeleri; <see cref="SignConfig.CreateFaceKey"/> anahtarı aynı olan tüm tabelalar
+    /// paylaşır.
+    /// </summary>
     internal sealed class SignAppearance : SharedResource
     {
         private const int AnisoLevel = 16;
 
-        private readonly SignConfig m_Key;
+        private readonly SignMaterials m_Materials;
         private readonly List<Texture2D> m_Textures = new List<Texture2D>();
         private readonly List<Material> m_Faces = new List<Material>();
 
@@ -22,7 +25,7 @@ namespace TurkishSignBuilder.Geometry.Unity
 
         public SignAppearance(SignConfig config, SignMaterials materials)
         {
-            m_Key = CreateKey(config);
+            m_Materials = materials;
             Face = SignLayout.BuildFace(config);
             try
             {
@@ -38,17 +41,6 @@ namespace TurkishSignBuilder.Geometry.Unity
                 Destroy(); // Yarım kalan görünümün dokularını başka kimse bırakamaz.
                 throw;
             }
-        }
-
-        /// <param name="key"><see cref="CreateKey"/> sonucu.</param>
-        public bool Matches(SignConfig key) => m_Key.Equals(key);
-
-        /// <summary>Taşıyıcı tipi levha görselini değiştirmez; yalnızca o değişince dokular yeniden çizilmez.</summary>
-        public static SignConfig CreateKey(SignConfig config)
-        {
-            var key = config.Clone();
-            key.Carrier = default;
-            return key;
         }
 
         private static Texture2D CreateTexture(SignBitmap bitmap)
@@ -71,7 +63,7 @@ namespace TurkishSignBuilder.Geometry.Unity
 
         protected override void Destroy()
         {
-            m_Faces.ForEach(Object.Destroy);
+            m_Faces.ForEach(m_Materials.DestroyFace);
             m_Textures.ForEach(Object.Destroy);
         }
     }

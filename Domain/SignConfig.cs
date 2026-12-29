@@ -19,6 +19,12 @@ namespace TurkishSignBuilder.Domain
         public const int MaxSubPanelDestinations = 3;
         public const int MaxExitDistanceLength = 10;
         public const int MaxExitNumberLength = 6;
+        public const int MaxNameLength = 40;
+        public const int MaxPopulationLength = 12;
+        public const int MaxMetresLength = 10;
+        public const int MaxHeightOffset = 3000;
+        public const int MaxLateralOffset = 5000;
+        public const int MaxAngleOffset = 90;
 
         public CarrierType Carrier { get; set; } = CarrierType.TwinPost;
         public RoadTheme Theme { get; set; } = RoadTheme.StateRoadBlue;
@@ -50,12 +56,47 @@ namespace TurkishSignBuilder.Domain
         /// </summary>
         public List<SignPanelConfig> Panels { get; set; } = new List<SignPanelConfig>();
 
+        /// <summary>Meskûn mahal şablonu: yerleşimin adı. Levhaya KGM'deki gibi büyük harfle yazılır.</summary>
+        public string PlaceName { get; set; } = string.Empty;
+
+        /// <summary>Meskûn mahal şablonu: opsiyonel nüfus ve rakım satırları ("5864049", "938"). Boş satır levhada yer tutmaz.</summary>
+        public string Population { get; set; } = string.Empty;
+        public string Elevation { get; set; } = string.Empty;
+
+        /// <summary>Meskûn mahal sonu (B-10): levhaya kırmızı çapraz şerit çizilir.</summary>
+        public bool IsSettlementEnd { get; set; }
+
+        /// <summary>Yapı şablonu: tünel, viyadük veya köprünün figürü, adı ve metre cinsinden opsiyonel uzunluğu.</summary>
+        public StructureFigure StructureFigure { get; set; }
+        public string StructureName { get; set; } = string.Empty;
+        public string StructureLength { get; set; } = string.Empty;
+
+        /// <summary>
+        /// İnce yerleşim: hesaplanan yerin üstüne eklenen dikey ve yanal kaydırma (santimetre) ile dönüş (derece). Tam sayıdır;
+        /// art arda küçük adımlar yuvarlama hatası biriktirmez. Tasarımın değil yerin parçasıdır, hazır şablonlara girmez.
+        /// </summary>
+        public int HeightOffset { get; set; }
+
+        /// <summary>Artı değer, yolun gidiş yönüne göre sağdır; levha R ile çevrilse de değişmez.</summary>
+        public int LateralOffset { get; set; }
+
+        /// <summary>Artı değer, yukarıdan bakınca saat yönüdür.</summary>
+        public int AngleOffset { get; set; }
+
+        /// <summary>Beton kaide; ince yerleşim gibi yerin parçasıdır.</summary>
+        public FootingMode FootingMode { get; set; }
+
         public static SignConfig CreateDefault()
         {
             return new SignConfig
             {
                 RoadCode = "D.100",
                 Destinations = new List<string> { "Ankara 190", "İstanbul 262" },
+                PlaceName = "Ankara",
+                Population = "5864049",
+                Elevation = "938",
+                StructureName = "Hereke Tüneli",
+                StructureLength = "1250",
             };
         }
 
@@ -261,6 +302,71 @@ namespace TurkishSignBuilder.Domain
             return theme == RoadTheme.StateRoadBlue ? RoadTheme.UrbanWhite : RoadTheme.StateRoadBlue;
         }
 
+        /// <summary>Bu tasarımın, verilen config'in durduğu yere konmuş kopyası.</summary>
+        public SignConfig WithPlacementOf(SignConfig other)
+        {
+            var result = Clone();
+            result.SetOffsets(other.HeightOffset, other.LateralOffset, other.AngleOffset);
+            result.FootingMode = other.FootingMode;
+            return result;
+        }
+
+        /// <summary>Sınırları aşan değerler sınıra çekilir.</summary>
+        public void SetOffsets(int height, int lateral, int angle)
+        {
+            HeightOffset = Clamp(height, MaxHeightOffset);
+            LateralOffset = Clamp(lateral, MaxLateralOffset);
+            AngleOffset = Clamp(angle, MaxAngleOffset);
+        }
+
+        private static int Clamp(int value, int limit) => Math.Min(Math.Max(value, -limit), limit);
+
+        /// <summary>
+        /// Yalnızca levha yüzünde görünen alanlar; anahtarları eşit olan config'lerin çizimi de aynıdır. Taşıyıcı, ince
+        /// yerleşim ve seçili şablonun kullanmadığı taslak yazılar anahtarı değiştirmez.
+        /// </summary>
+        public SignConfig CreateFaceKey()
+        {
+            var key = new SignConfig { Carrier = default, Template = Template };
+            switch (Template)
+            {
+                case SignTemplate.LaneOverhead:
+                    key.Panels = GetLanePanels();
+                    foreach (var panel in key.Panels.Where(p => string.IsNullOrEmpty(p.JunctionNo)))
+                        panel.JunctionColor = default;
+                    break;
+                case SignTemplate.Settlement:
+                    key.PlaceName = PlaceName;
+                    key.Population = Population;
+                    key.Elevation = Elevation;
+                    key.IsSettlementEnd = IsSettlementEnd;
+                    break;
+                case SignTemplate.StructureInfo:
+                    key.Theme = Theme;
+                    key.StructureFigure = StructureFigure;
+                    key.StructureName = StructureName;
+                    key.StructureLength = StructureLength;
+                    break;
+                default:
+                    key.Theme = Theme;
+                    key.RoadCode = RoadCode;
+                    key.Destinations = new List<string>(Destinations);
+                    if (Template != SignTemplate.ExitDiverge)
+                        break;
+
+                    key.ExitDistance = ExitDistance;
+                    key.ExitNumber = ExitNumber;
+                    if (string.IsNullOrEmpty(SubPanelRoadCode) && SubPanelDestinations.Count == 0)
+                        break;
+                    key.SubBoxTheme = SubBoxTheme;
+                    key.SubPanelRoadCode = SubPanelRoadCode;
+                    key.SubPanelDestinations = new List<string>(SubPanelDestinations);
+                    break;
+            }
+
+            return key;
+        }
+
         public static int NormalizeLaneCount(int value)
         {
             return Math.Min(Math.Max(value, MinLaneCount), MaxLaneCount);
@@ -270,10 +376,14 @@ namespace TurkishSignBuilder.Domain
 
         public static string NormalizeExitNumber(string value) => NormalizeCode(value, MaxExitNumberLength);
 
-        public static string NormalizeExitDistance(string value)
-        {
-            return Truncate((value ?? string.Empty).Trim(), MaxExitDistanceLength);
-        }
+        public static string NormalizeExitDistance(string value) => NormalizeText(value, MaxExitDistanceLength);
+
+        public static string NormalizeName(string value) => NormalizeText(value, MaxNameLength);
+
+        public static string NormalizePopulation(string value) => NormalizeText(value, MaxPopulationLength);
+
+        /// <summary>Rakım ve yapı uzunluğu.</summary>
+        public static string NormalizeMetres(string value) => NormalizeText(value, MaxMetresLength);
 
         public static List<string> NormalizeDestinations(IEnumerable<string> values, int maxCount = MaxDestinations)
         {
@@ -300,6 +410,17 @@ namespace TurkishSignBuilder.Domain
                 SubPanelRoadCode = SubPanelRoadCode,
                 SubPanelDestinations = new List<string>(SubPanelDestinations),
                 Panels = Panels.Select(p => p.Clone()).ToList(),
+                PlaceName = PlaceName,
+                Population = Population,
+                Elevation = Elevation,
+                IsSettlementEnd = IsSettlementEnd,
+                StructureFigure = StructureFigure,
+                StructureName = StructureName,
+                StructureLength = StructureLength,
+                HeightOffset = HeightOffset,
+                LateralOffset = LateralOffset,
+                AngleOffset = AngleOffset,
+                FootingMode = FootingMode,
             };
         }
 
@@ -319,7 +440,18 @@ namespace TurkishSignBuilder.Domain
                 && SubBoxTheme == other.SubBoxTheme
                 && SubPanelRoadCode == other.SubPanelRoadCode
                 && SubPanelDestinations.SequenceEqual(other.SubPanelDestinations)
-                && Panels.SequenceEqual(other.Panels);
+                && Panels.SequenceEqual(other.Panels)
+                && PlaceName == other.PlaceName
+                && Population == other.Population
+                && Elevation == other.Elevation
+                && IsSettlementEnd == other.IsSettlementEnd
+                && StructureFigure == other.StructureFigure
+                && StructureName == other.StructureName
+                && StructureLength == other.StructureLength
+                && HeightOffset == other.HeightOffset
+                && LateralOffset == other.LateralOffset
+                && AngleOffset == other.AngleOffset
+                && FootingMode == other.FootingMode;
         }
 
         public override bool Equals(object obj) => Equals(obj as SignConfig);
@@ -337,8 +469,14 @@ namespace TurkishSignBuilder.Domain
                 hash = hash * 397 ^ (ExitNumber?.GetHashCode() ?? 0);
                 hash = hash * 397 ^ (int)SubBoxTheme;
                 hash = hash * 397 ^ (SubPanelRoadCode?.GetHashCode() ?? 0);
-                foreach (var destination in Destinations.Concat(SubPanelDestinations))
-                    hash = hash * 397 ^ (destination?.GetHashCode() ?? 0);
+                hash = hash * 397 ^ (int)StructureFigure;
+                hash = hash * 397 ^ (IsSettlementEnd ? 1 : 0);
+                hash = hash * 397 ^ HeightOffset;
+                hash = hash * 397 ^ LateralOffset;
+                hash = hash * 397 ^ AngleOffset;
+                hash = hash * 397 ^ (int)FootingMode;
+                foreach (var text in Destinations.Concat(SubPanelDestinations).Concat(new[] { PlaceName, Population, Elevation, StructureName, StructureLength }))
+                    hash = hash * 397 ^ (text?.GetHashCode() ?? 0);
                 foreach (var panel in Panels)
                     hash = hash * 397 ^ panel.GetHashCode();
                 return hash;
@@ -350,13 +488,18 @@ namespace TurkishSignBuilder.Domain
             return $"Carrier={Carrier}, Theme={Theme}, Template={Template}, LaneCount={LaneCount}, "
                 + $"RoadCode=\"{RoadCode}\", Destinations=[{string.Join(", ", Destinations)}], "
                 + $"ExitDistance=\"{ExitDistance}\", ExitNumber=\"{ExitNumber}\", SubBoxTheme={SubBoxTheme}, SubPanelRoadCode=\"{SubPanelRoadCode}\", "
-                + $"SubPanelDestinations=[{string.Join(", ", SubPanelDestinations)}], Panels=[{string.Join(", ", Panels)}]";
+                + $"SubPanelDestinations=[{string.Join(", ", SubPanelDestinations)}], Panels=[{string.Join(", ", Panels)}], "
+                + $"PlaceName=\"{PlaceName}\", Population=\"{Population}\", Elevation=\"{Elevation}\", IsSettlementEnd={IsSettlementEnd}, "
+                + $"StructureFigure={StructureFigure}, StructureName=\"{StructureName}\", StructureLength=\"{StructureLength}\", "
+                + $"HeightOffset={HeightOffset} cm, LateralOffset={LateralOffset} cm, AngleOffset={AngleOffset}°, FootingMode={FootingMode}";
         }
 
         private static string NormalizeCode(string value, int maxLength)
         {
             return Truncate((value ?? string.Empty).Trim().ToUpperInvariant(), maxLength);
         }
+
+        private static string NormalizeText(string value, int maxLength) => Truncate((value ?? string.Empty).Trim(), maxLength);
 
         private static string Truncate(string value, int maxLength)
         {

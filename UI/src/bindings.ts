@@ -2,9 +2,13 @@ import { bindValue, trigger } from "cs2/api";
 import mod from "mod.json";
 
 // Enum adları Domain/SignEnums.cs ile, alan adları Systems/SignConfigWriter.cs ile aynı olmalıdır.
-export type CarrierType = "FullGantry" | "CantileverL" | "TwinPost" | "SinglePost";
-export type RoadTheme = "HighwayGreen" | "StateRoadBlue" | "UrbanWhite";
-export type SignTemplate = "LaneOverhead" | "ExitDiverge" | "DistanceKm";
+export type CarrierType = "FullGantry" | "CantileverL" | "TwinPost" | "SinglePost" | "CantileverT" | "BridgeMount";
+export type RoadTheme = "HighwayGreen" | "StateRoadBlue" | "UrbanWhite" | "TouristBrown";
+export type SignTemplate = "LaneOverhead" | "ExitDiverge" | "DistanceKm" | "Settlement" | "StructureInfo";
+export type FootingMode = "Auto" | "Compact" | "ExtendToGround";
+export type StructureFigure = "Tunnel" | "Bridge" | "None";
+/** Domain/SignPresets.cs içindeki hazır tasarımlar. */
+export type BuiltInPreset = "HighwayGantry" | "StateRoadExit" | "TouristUrban" | "TownEntry" | "TunnelInfo";
 
 export type ArrowType =
     | "DownLane"
@@ -66,6 +70,21 @@ export interface SignConfig {
     subPanelDestinations: string[];
     /** Her zaman 1-4 öğe. Tek öğe varken teması ve ilk bloğu üstteki ortak alanlarla aynıdır. */
     panels: SignPanelConfig[];
+
+    placeName: string;
+    population: string;
+    elevation: string;
+    /** Meskûn mahal sonu: kırmızı çapraz şerit. */
+    isSettlementEnd: boolean;
+    structureFigure: StructureFigure;
+    structureName: string;
+    structureLength: string;
+
+    /** İnce yerleşim: santimetre ve derece. */
+    heightOffset: number;
+    lateralOffset: number;
+    angleOffset: number;
+    footingMode: FootingMode;
 }
 
 export const panelVisible$ = bindValue<boolean>(mod.id, "panelVisible", false);
@@ -80,6 +99,8 @@ export const placedCount$ = bindValue<number>(mod.id, "placedCount", 0);
 export const canUndo$ = bindValue<boolean>(mod.id, "canUndo", false);
 export const hasSelection$ = bindValue<boolean>(mod.id, "hasSelection", false);
 export const language$ = bindValue<Language>(mod.id, "language", "English");
+/** Kullanıcının kayıtlı şablonlarının adları; ad tektir ve şablonun kimliğidir. */
+export const userPresets$ = bindValue<string[]>(mod.id, "userPresets", []);
 
 export const setPanelVisible = (visible: boolean) => trigger(mod.id, "setPanelVisible", visible);
 export const setCarrier = (carrier: CarrierType) => trigger(mod.id, "setCarrier", carrier);
@@ -94,6 +115,24 @@ export const setSubBoxTheme = (theme: RoadTheme) => trigger(mod.id, "setSubBoxTh
 export const setSubPanelRoadCode = (roadCode: string) => trigger(mod.id, "setSubPanelRoadCode", roadCode);
 export const setSubPanelDestinations = (destinations: string[]) =>
     trigger(mod.id, "setSubPanelDestinations", destinations);
+
+export const setPlaceName = (name: string) => trigger(mod.id, "setPlaceName", name);
+export const setPopulation = (population: string) => trigger(mod.id, "setPopulation", population);
+export const setElevation = (elevation: string) => trigger(mod.id, "setElevation", elevation);
+export const setSettlementEnd = (isEnd: boolean) => trigger(mod.id, "setSettlementEnd", isEnd);
+export const setStructureFigure = (figure: StructureFigure) => trigger(mod.id, "setStructureFigure", figure);
+export const setStructureName = (name: string) => trigger(mod.id, "setStructureName", name);
+export const setStructureLength = (length: string) => trigger(mod.id, "setStructureLength", length);
+
+/** Şimdiki değerlere eklenir: santimetre, santimetre, derece. */
+export const nudge = (height: number, lateral: number, angle: number) => trigger(mod.id, "nudge", height, lateral, angle);
+export const setFootingMode = (mode: FootingMode) => trigger(mod.id, "setFootingMode", mode);
+export const resetOffsets = () => trigger(mod.id, "resetOffsets");
+
+export const loadBuiltInPreset = (preset: BuiltInPreset) => trigger(mod.id, "loadBuiltInPreset", preset);
+export const loadPreset = (name: string) => trigger(mod.id, "loadPreset", name);
+export const savePreset = (name: string) => trigger(mod.id, "savePreset", name);
+export const deletePreset = (name: string) => trigger(mod.id, "deletePreset", name);
 
 export const setToolMode = (mode: Exclude<ToolMode, "Move">) => trigger(mod.id, "setToolMode", mode);
 export const selectionAction = (action: SelectionAction) => trigger(mod.id, "selectionAction", action);

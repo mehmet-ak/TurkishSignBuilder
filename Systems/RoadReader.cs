@@ -55,19 +55,30 @@ namespace TurkishSignBuilder.Systems
             tangent = math.normalizesafe(tangent, new float2(0, 1));
 
             var offset = math.dot(cursor.xz - position.xz, new float2(tangent.y, -tangent.x));
-            var profile = ReadProfile(entities, composition, offset, leftHandTraffic).FacingTrafficAt(offset, out var reversed);
+            var profile = ReadProfile(entities, edge, composition, position, offset, leftHandTraffic).FacingTrafficAt(offset, out var reversed);
             var direction = reversed ? -tangent : tangent;
             target = new RoadTarget(composition, profile, reversed, position, new float3(direction.x, 0, direction.y));
             return true;
         }
 
         /// <summary>Eğri yönüne bakan kesit; X, eğrinin sağına doğru metredir.</summary>
-        private static RoadProfile ReadProfile(EntityManager entities, Entity composition, float cursorOffset, bool leftHandTraffic)
+        private static RoadProfile ReadProfile(EntityManager entities, Entity edge, Entity composition, float3 position, float cursorOffset, bool leftHandTraffic)
         {
             var data = entities.GetComponentData<NetCompositionData>(composition);
             var lanes = new List<RoadLane>();
+            (float X, float Y) leftmost = (float.MaxValue, 0), rightmost = (float.MinValue, 0);
+            var carriageway = 0f;
             foreach (var lane in entities.GetBuffer<NetCompositionLane>(composition, isReadOnly: true))
             {
+                // Yüzey kotları: kenarlarda en dıştaki yürünen veya sürülen şerit, ortada en alçak taşıt şeridi.
+                if ((lane.m_Flags & SurfaceLanes) != 0 && (lane.m_Flags & (LaneFlags.Utility | LaneFlags.Underground | LaneFlags.Virtual)) == 0)
+                {
+                    leftmost = lane.m_Position.x < leftmost.X ? (lane.m_Position.x, lane.m_Position.y) : leftmost;
+                    rightmost = lane.m_Position.x > rightmost.X ? (lane.m_Position.x, lane.m_Position.y) : rightmost;
+                    if ((lane.m_Flags & LaneFlags.Road) != 0)
+                        carriageway = math.min(carriageway, lane.m_Position.y);
+                }
+
                 // Master, yan yana şeritlerin ortak kaydıdır; sayılırsa aynı şeritler iki kez sayılır.
                 if ((lane.m_Flags & (LaneFlags.Road | LaneFlags.Master | LaneFlags.BicyclesOnly)) != LaneFlags.Road)
                     continue;
@@ -82,7 +93,36 @@ namespace TurkishSignBuilder.Systems
                 lanes.Add(new RoadLane(center, width, forward));
             }
 
-            return new RoadProfile(-data.m_Width / 2 - data.m_MiddleOffset, data.m_Width / 2 - data.m_MiddleOffset, lanes);
+            // Oyun köprü kesitini, köprülü rampalar dahil tüm segment için bu bayrakla işaretler.
+            var elevated = (data.m_Flags.m_General & CompositionFlags.General.Elevated) != 0;
+            float left = data.m_Width / 2 + data.m_MiddleOffset, right = data.m_Width / 2 - data.m_MiddleOffset;
+            if (elevated && entities.HasComponent<EdgeGeometry>(edge))
+            {
+                var geometry = entities.GetComponentData<EdgeGeometry>(edge);
+                left = LimitToDeck(left, geometry.m_Start.m_Left, geometry.m_End.m_Left, position);
+                right = LimitToDeck(right, geometry.m_Start.m_Right, geometry.m_End.m_Right, position);
+            }
+
+            return new RoadProfile(-left, right, lanes, new RoadSurface(elevated, ClampLevel(leftmost.Y), ClampLevel(rightmost.Y), ClampLevel(carriageway)));
+        }
+
+        private const LaneFlags SurfaceLanes = LaneFlags.Road | LaneFlags.Pedestrian | LaneFlags.Track | LaneFlags.Parking;
+
+        /// <summary>Kaldırım ve bordür farkının ötesindeki değerler yüzey değildir.</summary>
+        private static float ClampLevel(float level) => math.clamp(level, -0.5f, 0.5f);
+
+        /// <summary>
+        /// Kesitin genişliği tüm segmentte aynıdır; çizilen tabliye kavşağa yaklaşırken daralabilir. Eksenden gerçek kenara
+        /// olan uzaklık daha kısaysa o geçerlidir.
+        /// </summary>
+        private static float LimitToDeck(float nominal, Bezier4x3 start, Bezier4x3 end, float3 position)
+        {
+            const float tolerance = 0.15f;
+
+            var measured = math.min(MathUtils.Distance(start.xz, position.xz, out _), MathUtils.Distance(end.xz, position.xz, out _));
+            if (measured > nominal - tolerance || measured < nominal / 2)
+                return nominal;
+            return math.floor(measured * 10) / 10; // Desimetre adımları, imleç gezerken mesh'in her karede yenilenmesini önler.
         }
     }
 }

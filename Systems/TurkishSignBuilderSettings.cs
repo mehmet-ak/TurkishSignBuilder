@@ -18,6 +18,9 @@ namespace TurkishSignBuilder.Systems
 
         public LanguagePreference Language { get; set; }
 
+        /// <summary>v1.0.0'ın ayar dosyasında yoktur; orada başlangıç değeri geçerli kalır.</summary>
+        public GlowLevel NightGlow { get; set; } = GlowLevels.Default;
+
         // Yalnızca metin gösterir; değerleri yoktur, dosyaya da yazılmaz.
         [Exclude]
         [SettingsUIMultilineText]
@@ -31,7 +34,11 @@ namespace TurkishSignBuilder.Systems
         {
         }
 
-        public override void SetDefaults() => Language = LanguagePreference.Auto;
+        public override void SetDefaults()
+        {
+            Language = LanguagePreference.Auto;
+            NightGlow = GlowLevels.Default;
+        }
 
         /// <summary>Sayfanın verilen dildeki metinleri, oyunun yerelleştirme kimlikleriyle.</summary>
         public Dictionary<string, string> GetTexts(SignLanguage language)
@@ -51,6 +58,14 @@ namespace TurkishSignBuilder.Systems
                 [GetEnumValueLocaleID(LanguagePreference.Auto)] = turkish ? "Otomatik" : "Auto",
                 [GetEnumValueLocaleID(LanguagePreference.Turkish)] = "Türkçe",
                 [GetEnumValueLocaleID(LanguagePreference.English)] = "English",
+
+                [GetOptionLabelLocaleID(nameof(NightGlow))] = turkish ? "Gece Parlaklığı" : "Night Brightness",
+                [GetOptionDescLocaleID(nameof(NightGlow))] = turkish
+                    ? "Levhaların reflektif malzemesi: ışık almayan levhalar da gece okunur. Gündüz görünümünü değiştirmez."
+                    : "Reflective sign faces: signs stay readable at night even where no light reaches them. Daytime looks are not affected.",
+                [GetEnumValueLocaleID(GlowLevel.Off)] = turkish ? "Kapalı" : "Off",
+                [GetEnumValueLocaleID(GlowLevel.Low)] = turkish ? "Düşük" : "Low",
+                [GetEnumValueLocaleID(GlowLevel.High)] = turkish ? "Yüksek" : "High",
 
                 [GetOptionLabelLocaleID(nameof(Usage))] = turkish
                     ? "KGM standartlarında 3D yol tabelaları. Şehirdeyken sol üstteki tabela düğmesiyle paneli açın, levhayı "

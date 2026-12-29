@@ -1,5 +1,6 @@
 import classNames from "classnames";
 import { useValue } from "cs2/api";
+import { FOCUS_DISABLED } from "cs2/input";
 import { Button, Tooltip } from "cs2/ui";
 import { Language, language$, setLanguage } from "bindings";
 import { useStrings } from "locale";
@@ -16,6 +17,7 @@ export const LanguageSwitch = () => {
     const language = useValue(language$);
 
     // Başlık paneli sürükler; düğmeye basmak sürüklemeyi başlatmasın.
+    // Oyunun Tooltip'i ve panel başlığı odaklanabilen tek düğme taşır, ikincisi UI.log'a hata yazar.
     return (
         <Tooltip tooltip={strings.languageTooltip}>
             <div className={styles.languageSwitch} onMouseDown={(e) => e.stopPropagation()}>
@@ -23,6 +25,7 @@ export const LanguageSwitch = () => {
                     <Button
                         key={value}
                         variant="flat"
+                        focusKey={FOCUS_DISABLED}
                         className={classNames(styles.language, value === language && styles.selected)}
                         selected={value === language}
                         onSelect={() => setLanguage(value)}

@@ -8,28 +8,35 @@
 Turkish Sign Builder lets you design road signs in the style of the Turkish General Directorate of Highways (KGM) and place them in your city as full 3D objects. You write the text, and the sign, its support and its proportions are generated for you.
 
 ## Features
-- **Three sign types:** Lane Overhead (1-4 independent panels side by side), Exit Diverge and Distance (km).
-- **Four supports:** Full Gantry, Cantilever, Twin Post and Single Post. Gantries adapt to the width of the road.
-- **Three road classes:** Motorway Green, State Road Blue and Urban White, which can also be combined as boxes on one sign.
+- **Five sign types:** Lane Overhead (1-4 independent panels side by side), Exit Diverge, Distance (km), Town Entry / Exit (KGM B-9 and B-10, with optional population and elevation) and Tunnel / Bridge / Viaduct name signs with an optional length panel.
+- **Six supports:** Full Gantry, L-Cantilever, T-Cantilever for medians, Twin Post, Single Post and a Bridge Mount without poles. Gantries adapt to the width of the road.
+- **Four road classes:** Motorway Green, State Road Blue, Urban White and Tourist Brown, which can also be combined as boxes on one sign.
 - **Route badges, exit plates, arrows and 17 pictograms,** for example [airport], [hospital] or [bus_station]. All Turkish characters are supported.
+- **Readable at night:** sign faces behave like reflective material. Choose Off, Low or High under Night Brightness in Options.
+- **Bridges and viaducts:** on elevated roads the posts stand on the deck, inside the parapets. The concrete base can be short, reach down to the ground or be chosen automatically.
+- **Fine-tuning:** adjust height, sideways position and angle in small steps, before or after placing.
+- **Presets:** five ready-made KGM designs, plus your own designs saved by name and available in every city.
 - **Live preview** while you type, on the panel and at the cursor.
 - **Edit at any time:** select a placed sign to change, move, copy or delete it.
+- **Light on memory:** identical signs share their textures and meshes.
 - **English and Turkish interface.** Switch with TR | EN in the panel header or in Options.
 
 ## How to use
 1. Open the panel with the sign button at the top left of the screen.
-2. Choose a support and a template, then fill in the sign.
+2. Choose a support and a template, or start from **Presets**, then fill in the sign.
 3. Press **Place** and click a road. The sign aligns itself with the road; on open terrain it stands freely.
-4. Press **R** to turn the sign. Right click or Esc goes back one step.
+4. Press **R** to turn the sign and use **Fine-Tuning** to adjust its position. Right click or Esc goes back one step.
+5. Press **Select / Edit** and click a sign to change it later.
 
 ## Save-Safe
 - Signs are stored separately from the city's own objects, and roads and buildings are never modified.
+- Cities saved with an older version keep all their signs. Signs on bridges stay where they were until you edit them.
 - If you remove the mod, your city still loads normally, just without the signs.
 - If you do **not** save while the mod is missing, all signs return when you reinstall it.
 - If you **do** save without the mod, the signs are permanently removed from that save.
 
 ## Türkçe
-KGM standartlarında 3D yol tabelaları tasarlayıp şehrinize yerleştirin: tam portal, L-konsol, çift ve tek direk. Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir. Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
+KGM standartlarında 3D yol tabelaları tasarlayıp şehrinize yerleştirin: tam portal, L ve T konsol, çift ve tek direk, köprü montajı. Şerit, çıkış, mesafe, yerleşim giriş/çıkış ve tünel/köprü/viyadük levhaları; gece okunabilen levha yüzleri, viyadük tabliyesine oturan ayaklar, ince ayar ve kaydedilebilen şablonlar. Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir. Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
 
 [Source Code &amp; Issues](https://github.com/mehmet-ak/TurkishSignBuilder)
 
@@ -48,8 +55,26 @@ This is an unofficial fan project and is not affiliated with KGM.
 	<ForumLink Value="" />
 	<ExternalLink Type="github" Url="https://github.com/mehmet-ak/TurkishSignBuilder" />
 	<!--UI/mod.json içindeki sürümle aynı tutulur.-->
-	<ModVersion Value="1.0.0" />
+	<ModVersion Value="1.1.0" />
 	<GameVersion Value="1.7.*" />
-	<!--Yalnızca NewVersion ve Update ile gönderilir.-->
-	<ChangeLog Value="Initial release." />
+	<!--Yalnızca NewVersion ve Update ile gönderilir. LongDescription gibi girintisiz yazılır.-->
+	<ChangeLog>New signs
+- Town entry and exit signs (KGM B-9 and B-10), with optional population and elevation.
+- Tunnel, bridge and viaduct name signs, with an optional length panel.
+- Tourist Brown road class, for whole signs and for boxes on other signs.
+
+New supports
+- T-Cantilever for medians and Bridge Mount without poles.
+- On bridges and viaducts, posts now stand on the deck inside the parapets. Choose a short base, a base down to the ground, or Auto.
+
+New tools
+- Signs are readable at night. Set Night Brightness to Off, Low or High in Options.
+- Fine-tuning of height, sideways position and angle, before or after placing.
+- Presets: five ready-made KGM designs, plus your own designs, available in every city.
+
+Improvements
+- Identical signs share their textures and meshes, which saves memory in cities with many signs.
+- Fixed interface errors written to the game's log when the panel was opened.
+
+Cities saved with v1.0.0 keep all their signs. Signs on bridges stay where they were until you edit them.</ChangeLog>
 </Publish>

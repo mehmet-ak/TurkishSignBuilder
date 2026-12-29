@@ -30,6 +30,10 @@ namespace TurkishSignBuilder.Rendering
                     return BuildLaneOverhead(config);
                 case SignTemplate.ExitDiverge:
                     return BuildExitDiverge(config);
+                case SignTemplate.Settlement:
+                    return BuildSettlement(config);
+                case SignTemplate.StructureInfo:
+                    return BuildStructureInfo(config);
                 default:
                     return BuildDistanceKm(config);
             }

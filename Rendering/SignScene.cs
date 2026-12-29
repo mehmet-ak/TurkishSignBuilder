@@ -166,10 +166,7 @@ namespace TurkishSignBuilder.Rendering
 
                 // Piktogram, büyük harf yüksekliğinin ortasına hizalanır.
                 var bounds = part.Icon.Image.Bounds;
-                var top = baseline - m_Size / 2 - bounds.Height * k / 2;
-                var matrix = new Matrix2D(k, 0, 0, k, x + part.X * m_Size - bounds.MinX * k, top - bounds.MinY * k);
-                foreach (var shape in part.Icon.Image.Shapes)
-                    scene.Add(shape.Path, matrix, part.Icon.GetColor(shape.Color, color, monochromeGround));
+                part.Icon.Draw(scene, x + part.X * m_Size, baseline - m_Size / 2 - bounds.Height * k / 2, bounds.Width * k, color, monochromeGround);
             }
         }
     }

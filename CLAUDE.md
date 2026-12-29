@@ -9,6 +9,7 @@ Cities: Skylines II için birebir Türkiye Karayolları Genel Müdürlüğü (KG
 - **Mod Log Dosyası (`[TRSign]` satırları):** `%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Logs\TurkishSignBuilder.Mod.log`
 - **Mod Ayar Dosyası:** `%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\ModsSettings\TurkishSignBuilder\TurkishSignBuilder.coc`
 - **Genel Oyun Log Dosyası (Unity/UI hataları):** `%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Player.log`
+- **Kullanıcı Şablonları:** `%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\ModsData\TurkishSignBuilder\presets.json`
 - **Arayüz DevTools:** `http://localhost:9444` (oyun `--uiDeveloperMode` ile açıkken)
 - **KGM Kaynakları:**
   - Yazı tipleri (`.ttf`): `Resources/Fonts`
@@ -31,14 +32,18 @@ Tüm sistem tek bir `SignConfig` veri modeline (JSON serileştirilebilir) bağl�
 - `CantileverL`: L-tipi minik gantry (tek taraflı konsol); 1–2 şeritlik çıkış ve ayrımlar için.
 - `TwinPost`: Yol kenarı çift direkli büyük levha (mesafe ve şehirlerarası yönlendirme).
 - `SinglePost`: Yol kenarı tek direkli küçük levha.
+- `CantileverT`: Orta refüjdeki tek direkten iki yana eşit açılan kutu kafes; levha direği ortalar, kolların toplamı en fazla 12 m'dir. Tek yönlü yolda refüj yolun solu (soldan trafikte sağı) sayılır.
+- `BridgeMount`: Direksiz ve pabuçsuz (`Posts` boş, beton alt mesh'i boş); 5,5 m gabaride iki ray ve arkaya, köprüye uzanan braketler.
+- **Gece parlaklığı:** levha yüzü `_EmissiveColor` + `_AlbedoAffectEmissive = 1` ile kendi dokusundan parlar. `_EMISSIVE_COLOR_MAP` varyantı da derlenmiş shader'da yoktur; emisyon haritası verilirse hiçbir şey görünmez. Değer fizikseldir (`GlowLevels`, cd/m²: `Low` 0,50 varsayılan, `High` 0,95), saatle orantılanmaz: gündüz pozlaması onu yok eder. Oyunun gece pozlaması 0–6 EV, gündüzünki 4–14 EV'dir (`DayNight/Default`).
 
 ### Eksen 2: KGM Yol Temaları
 - **Font & İkonlar:** `Resources/Fonts` içindeki `.ttf` fontları (Türkçe karakterler `ĞÜŞİÖÇğüşiöç` eksiksiz) ve `Resources/Icons` içindeki SVG piktogramları kullanılır.
 - **Otoyol (`HighwayGreen`):** Zemin `#006A50`, beyaz yazı/çerçeve, turuncu `O-` rozeti (`#DD7500`, siyah metin), yeşil `E` rozeti, üstte turuncu kavşak numarası (`K4`).
 - **Devlet Yolu (`StateRoadBlue`):** Zemin `#00408C`, beyaz yazı/çerçeve, mavi/beyaz `D.` rozeti.
 - **Şehir İçi (`UrbanWhite`):** Zemin `#F5F5F5`, siyah yazı ve siyah çerçeve.
+- **Turistik (`TouristBrown`):** Zemin `#7A4F1F` (KGM kitabındaki B-5b tonunun kontrast için koyulaştırılmışı), beyaz yazı/çerçeve.
 - **Piktogram etiketleri:** 17 Türkçe etiketin (`[havalimanı]`) İngilizce karşılıkları (`[airport]`, `[bus_station]`/`[coach]` …) `SignResources` içinde yalnızca ikinci addır; arayüz dili ne olursa olsun ikisi de geçerlidir ve aynı görüntüyü verir.
-- **İç kutular:** Üç tema hem levha zemini hem de levha içindeki içerik kutusu olarak kullanılabilir (yeşil levhada mavi kutu, mavi levhada yeşil kutu, beyaz levhada ikisi vb.). Kutu teması levha zeminiyle aynı olamaz; aynıysa içerik kutusuz, doğrudan zemine yazılır.
+- **İç kutular:** Dört tema hem levha zemini hem de levha içindeki içerik kutusu olarak kullanılabilir (yeşil levhada mavi kutu, mavi levhada yeşil kutu, beyaz levhada ikisi vb.). Kutu teması levha zeminiyle aynı olamaz; aynıysa içerik kutusuz, doğrudan zemine yazılır.
 
 ### Eksen 3: 2D Levha Şablonları
 - `LaneOverhead`: Toplam 1–4 şeridi paylaşan **1–4 bağımsız bölme** (`SignPanelConfig`), yan yana ayrı levhalar olarak dizilir.
@@ -47,14 +52,19 @@ Tüm sistem tek bir `SignConfig` veri modeline (JSON serileştirilebilir) bağl�
   - Şerit genişliği tüm bölmelerde ortaktır; oklar kendi şeritlerinin ortasına gelir.
 - `ExitDiverge`: Çıkış/ayrım levhası (`↗` oku, opsiyonel kavşak plakası, zeminden farklı temada opsiyonel alt kutu). Mesafe (`500 m`) boşsa portal üstü, doluysa yol kenarı levhası çizilir.
 - `DistanceKm`: Hedef listesi + sağa yaslı kilometre rakamları.
+- `Settlement`: Meskûn mahal levhası (KGM B-9). Zemin temadan bağımsız mavidir, ad büyük harfle yazılır; boş `Population`/`Elevation` satırı yer tutmaz. `IsSettlementEnd` B-10'un kırmızı çapraz şeridini ekler; şerit KGM'deki gibi yazının **altında** kalır.
+- `StructureInfo`: Tünel, köprü, viyadük isim levhası (KGM Erişme Kontrollü Karayolları kitabı 4.23–4.25). `StructureFigure`: tünelde kare B-49, köprüde köprü figürü, viyadükte figürsüz. Uzunluk doluysa altta ayrı beyaz panel (`↑ 1250 m ↑`) ikinci plaka olur ve isim levhasının profillerine asılır.
 
 ## Arayüz Dili ve Ayarlar (yalnızca EN + TR)
 - **Panel metinleri:** `UI/src/locale/tr.ts` ve `en.ts`. Biçimi `tr.ts` belirler; `en.ts`'te eksik metin derleme hatasıdır. Bileşenlere metin gömülmez, `useStrings()` kullanılır.
-- **Ayar sayfası metinleri:** `TurkishSignBuilderSettings.GetTexts`. Yeni bir ayar alanı eklenince iki dilde etiketi de eklenir (`BindingCheck` eksiği yakalar).
+- **Odak:** oyunun `Tooltip`'i ve panel başlığı odaklanabilen tek düğme taşır; ikincisi `UI.log`'a `Cannot register second focus key` hatası yazar. Her düğmeye ayrı `Tooltip` verilir (`OptionRow`), başlıktaki düğmeler `FOCUS_DISABLED` alır.
+- **Ayar sayfası metinleri:** `TurkishSignBuilderSettings.GetTexts`. Yeni bir ayar alanı eklenince iki dilde etiketi de eklenir (`BindingCheck` eksiği yakalar). Alanın başlangıç değeri `SetDefaults` ile aynı olmalıdır; eski ayar dosyasında bulunmayan alan onu korur. Seçenek enum'unun tip adında `i` olmaz.
 - **Dil kararı:** `SignLanguages.Resolve`. `Auto`: oyun dili `tr-TR` ise Türkçe, değilse İngilizce. CS2'de resmi `tr-TR` olmadığı için panel dili oyununkinden bağımsız seçilebilir.
 - **Akış:** başlıktaki `TR | EN` → `setLanguage` → `ModLocalization.Select` → ayar dosyası → `TurkishSignUISystem` her karede geçerli dili `language` binding'ine yazar. Durumun tek sahibi ayardır.
 - `ModLocalization` ayar sayfasının metinlerini oyunun **o an etkin** diline ekler. `LocalizationManager.AddSource` aynı kaynağı ikinci kez eklemeyi yok sayar; bu yüzden her değişimde yeni `MemorySource` verilir.
 - **Ayar sınıfının adı benzersiz kalmalıdır:** oyun `ApplyAndSave`'de dosyayı tüm modlar arasında yalnızca sınıf adıyla arar.
+
+- **Ayar dosyasındaki enum'lar:** oyunun JSON okuyucusu bilinmeyen adı sessizce ilk değere düşürür. Bir seçenek kaldırılınca veya adı değişince `JsonConverter` ile geçerli bir değere çevrilir (`GlowLevelConverter`: eski `Normal` → `Low`).
 
 ## Yerleştirme ve Save Güvenliği
 - Tabelalar **yol segmentine gömülü alt-obje değil, yola hizalanan bağımsız obje** olarak yerleştirilir (`Net.Curve` teğet/ofset hesabı ile; yol düzenlemelerinde save bozmaz).
@@ -69,16 +79,33 @@ Tüm sistem tek bir `SignConfig` veri modeline (JSON serileştirilebilir) bağl�
 - Seçim ve vurgu durumunun tek sahibi `SignRenderSystem`'dir (`Selected`, `Hovered`); kaldırılan tabela orada kalmaz.
 - **Geri Al** yalnızca bu oturumda konan tabelaları kaldırır. **Tümünü Sil** ikinci tıklamayla onaylanır.
 
+### Yükseltilmiş yol ve kaide
+- Yol, kesitinde `CompositionFlags.General.Elevated` varsa (`RoadReader`; `Game.Net.Elevated` diye bir tip yoktur) veya kesitin tamamının altındaki arazi 1 m'den aşağıdaysa (`SignSite.DetectElevation`) yükseltilmiştir. Karar `RoadProfile.Surface` içinde kayda yazılır.
+- Tabliye kenarı kesit genişliğidir; `EdgeGeometry` daha dar bir yer gösterirse o geçerlidir. Korkuluk kalınlığı oyunda veri olarak yoktur, 0,40 m kabul edilir (`ParapetWidth`). Ayaklar, kısa kaideleri korkuluğun iç yüzüne yaslanacak biçimde içeridedir; kaide modu ayağın yerini değiştirmez.
+- Tabliyedeki yol kenarı levhaları şeritlerle korkuluk arasına sığmak için en çok %60'a küçülür. Zemindeki yolların ölçüleri bundan etkilenmez.
+- `FootingMode`: `Auto` köprüde `Compact`, başka yerde `ExtendToGround`. Kısa kaide eğrinin 15 cm üstünde biter, bastığı yüzeye 15 cm gömülür; yüzey kotları `NetCompositionLane.m_Position.y`'den gelir.
+- Eski kayıtların köprüdeki tabelaları yazıldıkları gibi yüklenir; yeni yerleşime ancak düzenlenince geçerler.
+
+### İnce yerleşim
+- `SignConfig.HeightOffset`, `LateralOffset` (cm) ve `AngleOffset` (derece) tam sayıdır; `FootingMode` da onlarla birlikte yerin parçasıdır. `SignPlacement.Create` bunları `SignSite`'ın üstüne uygular, `SignSite` değişmez.
+- Yanal kaydırma gidiş yönüne göre sağa artıdır ve `R` ile değişmez. Açı, taşıyıcıyı kendi ortasında (`SignStructure.Center`) döndürür. Yükseltilen taşıyıcının kaidesi bastığı yüzeye kadar uzar.
+- Tasarımın değil yerin parçasıdır: `CreateFaceKey`'e ve şablonlara girmez; şablon yüklemek onu değiştirmez.
+- Arayüz toplamı değil farkı gönderir (`nudge`).
+
+### Şablonlar
+- Hazır tasarımlar `Domain/SignPresets.cs`, adları arayüz sözlüğündedir. Kullanıcınınkiler `PresetStore` ile `presets.json`'dadır; şehir kaydına hiçbir şey yazılmaz.
+- Alanlar `SignConfigJson` içinde açıkça yazılıp okunur; `SignConfig`'e eklenen her alan oraya da eklenir. Okunamayan şablon listelenmez ama dosyada kalır; bütünüyle okunamayan dosya üzerine yazılmadan önce `.bak` olarak yedeklenir. `PresetStore`'dan hata kaçmamalıdır.
+
 ### Kayıt (`SignSaveSystem`)
 - Veri yalnızca `SignSaveSystem`'in (`IDefaultSerializable`) kendi bloğundadır; hiçbir varlığa bileşen eklenmez. Mod yokken oyun, boyutu bilinen bu bloğu atlar.
 - **Sınıfın adı ve ad alanı kayda yazılır.** Taşınırsa eski ad `[FormerlySerializedAs]` ile korunur.
-- `SignSaveBlock` zarfı (`[uzunluk][~uzunluk][baytlar]`) hiç değişmez. İçindeki `SignSaveFormat` sürümlüdür (`SchemaVersion = 1`): alan eklenince sürüm artırılır, eski sürümler okunmaya devam eder. `Domain/SignEnums.cs` sıraları kayda yazılır; yeni değer yalnızca sona eklenir.
+- `SignSaveBlock` zarfı (`[uzunluk][~uzunluk][baytlar]`) hiç değişmez. İçindeki `SignSaveFormat` sürümlüdür (`SchemaVersion = 4`; 1 = v1.0.0, 2 = v1.1.0'ın geliştirme sürümü 6A, 3 = 6B: ince yerleşim, 4 = kaide modu ve yükseltilmiş yol): yeni alanlar her tabelanın verisinin **sonuna** eklenip sürüm artırılır, eski sürümler okunmaya devam eder ve baytları aynen korunur. `Domain/SignEnums.cs` sıraları kayda yazılır; yeni değer yalnızca sona eklenir.
 - Bozuk tabela tek başına atlanır; anlaşılamayan blok (gelecek sürüm) loglanır ve yeni tabela konmadıkça aynen geri yazılır.
 - **Yaşam döngüsü:** `OnGamePreload` eski şehrin tabelalarını ve GPU kaynaklarını temizler, aracı kapatır, seçimi bırakır ve `SignEditor.Reset` ile taslağı varsayılana (`SignConfig.CreateDefault`) döndürür → `Deserialize` (veya `SetDefaults`) yalnızca veriyi okur → `OnGameLoadingComplete` mesh ve dokuları oluşturur. Oyun `SetDefaults`'taki hataları yakalamaz; oradan hata kaçmamalıdır.
-- Mesh, malzeme ve dokular `SharedResource` ile sayılır; son kullanıcı bırakınca `Object.Destroy` edilir.
+- Mesh, malzeme ve dokular `SharedResource` ile sayılır; son kullanıcı bırakınca `Object.Destroy` edilir. `SharedCache` onları içeriğe göre paylaştırır: dokular `SignConfig.CreateFaceKey()`, mesh'ler (görünüm, `SignStructure`) anahtarıyla. Yeni bir levha alanı eklenince `CreateFaceKey`'e de eklenir, yoksa farklı levhalar aynı dokuyu gösterir. Şehir yüklenirken elde kalan kaynak loglanıp yok edilir.
 
 ## Yayın (Paradox Mods)
-- `Properties/PublishConfiguration.xml`: ana açıklama İngilizce, sonunda kısa Türkçe not. `ModVersion`, `UI/mod.json` sürümüyle aynı tutulur; `GameVersion` test edilen oyun sürümüdür.
+- `Properties/PublishConfiguration.xml`: ana açıklama İngilizce, sonunda kısa Türkçe not. `ModVersion`, `UI/mod.json` sürümüyle aynı tutulur; `GameVersion` test edilen oyun sürümüdür. `ChangeLog` her sürümde yenilenir; çok satırlı metin, `LongDescription` gibi eleman içeriği olarak yazılır.
 - İlk yayın `PublishNewMod` profiliyle yapılır ve `ModId` boş kalır; verilen numara sonra `ModId`'ye yazılır (`PublishNewVersion`, `UpdatePublishedConfiguration` onsuz çalışmaz). Yayını yalnızca kullanıcı başlatır.
 - `Properties/Thumbnail.png` kapak görselidir (950x500); dosya yoksa yayın aracı uyarmadan genel bir görsel koyar.
 - Ekran görüntüleri `Properties/Screenshots` içindedir; klasör git dışıdır, yalnızca diskte durur. Yayımlanacaklar `<Screenshot>` ile bağlanır.
@@ -87,8 +114,8 @@ Tüm sistem tek bir `SignConfig` veri modeline (JSON serileştirilebilir) bağl�
 ## Test Düzeni
 1. **Offline 2D Test (Oyun Açmadan):** 2D tabela çizim motoru Unity'den bağımsız saf C# sınıfında yazılır; konsol önizleme aracıyla diske PNG basılarak görsel doğrulama yapılır.
    - `Tools/SignPreview`: örnek levhaları (`--plates` ile 3D plaka dokularını) PNG basar; `--mod <dll>` derlenmiş modu kullanır. `--aliases` İngilizce piktogram etiketlerinin Türkçeleriyle bayt bayt aynı PNG'yi verdiğini denetler.
-   - `Tools/GeometryCheck`: taşıyıcı, plaka, UV, yola oturma ve tıklama (ışın–OBB) denetimleri; `--render <klasör>` modelleri PNG çizer.
-   - `Tools/SaveCheck <mod dll>`: kayıt biçiminin gidiş-dönüşü, bozuk/bilinmeyen veri, sabit sürüm 1 örneği ve oyunun tip araması. Oyunun Mono'sunda çalışır.
-   - `Tools/BindingCheck <mod dll> UI/src/bindings.ts`: UI binding'leri, modun oyun DLL'lerine bağlanması, taslağın sıfırlanması; gerçek `ModSetting` ve `LocalizationManager` ile dil değişimi. Ayarın dosyaya yazılması yalnızca oyunda denenebilir. Oyunun Mono'sunda çalışır.
+   - `Tools/GeometryCheck`: taşıyıcı, plaka, UV, yola oturma, yükseltilmiş yol, kaide, ince yerleşim ve tıklama (ışın–OBB) denetimleri; `--render <klasör> [taşıyıcı]` modelleri PNG çizer (taşıyıcılar ayrı süreçlerde aynı anda çizdirilebilir).
+   - `Tools/SaveCheck <mod dll> [tabela verisi ...]`: kayıt biçiminin gidiş-dönüşü, bozuk/bilinmeyen veri, sabit sürüm 1-4 örnekleri, eski sürümlerden kayıpsız geçiş, 500 tabelalı şehirde paylaşım ve sızıntı denetimi (`CityChecks`, sahte GPU kaynaklarıyla) ve oyunun tip araması. `Samples/signs-v1.0.0.bin`, `signs-6a.bin` ve `signs-6b.bin` o sürümlerin kendi kodunun yazdığı baytlardır, değiştirilmez. Oyunun Mono'sunda çalışır.
+   - `Tools/BindingCheck <mod dll> UI/src/bindings.ts`: UI binding'leri, modun oyun DLL'lerine bağlanması, taslağın sıfırlanması, ince yerleşim, şablon dosyası (geçici klasörde); gerçek `ModSetting` ve `LocalizationManager` ile dil değişimi. Ayarın dosyaya yazılması yalnızca oyunda denenebilir. Oyunun Mono'sunda çalışır.
    - `Tools/MonoCheck <exe> [argümanlar]`: yukarıdakileri oyunun kendi Mono'suyla çalıştırır. Unity'nin yol çağrılarını geçici klasöre yönlendirir; oyuncunun dosyalarına dokunmaz.
 2. **Oyun İçi Test:** `dotnet build` sonrası kullanıcı `SignTest` kaydında test eder; hata olursa Claude önce `Logs\TurkishSignBuilder.Mod.log`, genel Unity/UI hataları için de `Player.log` dosyasını okur.

@@ -13,6 +13,7 @@
 		<Compile Include="..\..\Rendering\*.cs" Link="Rendering\%(Filename)%(Extension)" />
 		<Compile Include="..\..\Geometry\*.cs" Link="Geometry\%(Filename)%(Extension)" />
 		<Compile Include="..\..\Systems\SignSaveFormat.cs;..\..\Systems\SignSaveBlock.cs" Link="Systems\%(Filename)%(Extension)" />
+		<EmbeddedResource Include="Samples\*.bin" LogicalName="%(Filename)%(Extension)" />
 		<EmbeddedResource Include="..\..\Resources\Fonts\*.ttf;..\..\Resources\Icons\*.svg" LogicalName="%(Filename)%(Extension)" />
 	</ItemGroup>
 

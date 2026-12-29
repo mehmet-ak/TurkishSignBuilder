@@ -45,11 +45,12 @@ namespace TurkishSignBuilder.Tools
             Trigger("addPanel");
             Trigger("addBlock", 1);
             Trigger("setPanelJunctionNo", 1, "K7");
+            Trigger("nudge", 25, 25, 5);
             SetState(editorType, editor, "Edit", 5, true, true);
             Trigger("setPanelVisible", true);
             editorType.GetMethod("Reset").Invoke(editor, null);
 
-            var fresh = Activator.CreateInstance(editorType, editorType.GetField("m_Log", AnyInstance).GetValue(editor));
+            var fresh = CreateEditor(editorType, editorType.GetField("m_Log", AnyInstance).GetValue(editor));
             var current = editorType.GetProperty("CurrentConfig");
             Check($"another city starts with the default draft: {current.GetValue(editor)}", current.GetValue(editor).Equals(current.GetValue(fresh)));
             Expect("the default draft is a blue D.100 sign", "\"theme\":\"StateRoadBlue\",\"template\":\"DistanceKm\",\"laneCount\":2,\"roadCode\":\"D.100\",\"destinations\":[\"Ankara 190\",\"İstanbul 262\"]");
@@ -99,11 +100,12 @@ namespace TurkishSignBuilder.Tools
 
             var id = (string)settingsType.GetProperty("id").GetValue(settings);
             var section = $"Options.SECTION[{id}]";
-            var ids = GetPageTextIds(settings, id, preference.PropertyType);
+            var glow = settingsType.GetProperty("NightGlow");
+            var ids = GetPageTextIds(settings, id, preference.PropertyType, glow.PropertyType);
             bool Shows(string language) => Language() == language && ids.All(i => manager.activeDictionary.TryGetValue(i, out var text) && text.Length > 0)
                 && manager.activeDictionary.TryGetValue(section, out var title) && title == (language == "Turkish" ? "Türk Tabela Oluşturucu" : "Turkish Sign Builder");
 
-            Check($"every text of the options page exists ({ids.Count} ids)", ids.Count >= 9 && Shows("English"));
+            Check($"every text of the options page exists ({ids.Count} ids)", ids.Count >= 14 && Shows("English"));
             Check("texts are added once per change", events == 1);
             Prefer("Turkish");
             settings.Apply();
@@ -133,6 +135,8 @@ namespace TurkishSignBuilder.Tools
             Check("Auto is English in any other game language", Shows("English"));
 
             CheckSettingsFile(settingsType, modObject, settings, preference);
+            CheckSettingsFile(settingsType, modObject, settings, glow);
+            CheckNightGlow(mod, settingsType, modObject, settings, glow);
             localization.Dispose();
             manager.SetActiveLocale("tr-TR");
             Prefer("English");
@@ -154,6 +158,36 @@ namespace TurkishSignBuilder.Tools
             }
         }
 
+        /// <summary>v1.0.0'dan kalan ayar dosyasında gece parlaklığı yoktur.</summary>
+        private static void CheckNightGlow(Assembly mod, Type settingsType, object modObject, object settings, PropertyInfo glow)
+        {
+            var loaded = Activator.CreateInstance(settingsType, modObject);
+            JSON.WriteInto(JSON.Load("{\"Language\":\"Turkish\"}"), ref loaded);
+            Check("a v1.0.0 settings file keeps its language and gets the low brightness", glow.GetValue(loaded).ToString() == "Low"
+                && settingsType.GetProperty("Language").GetValue(loaded).ToString() == "Turkish");
+            foreach (var stored in new[] { "\"Normal\"", "\"xyz\"", "\"\"", "7", "true", "[]" })
+            {
+                glow.SetValue(loaded, Enum.Parse(glow.PropertyType, "High"));
+                JSON.WriteInto(JSON.Load("{\"NightGlow\":" + stored + ",\"Language\":\"Turkish\"}"), ref loaded);
+                Check($"stored brightness {stored} becomes Low, the rest of the file is still read", glow.GetValue(loaded).ToString() == "Low"
+                    && settingsType.GetProperty("Language").GetValue(loaded).ToString() == "Turkish");
+            }
+
+            glow.SetValue(loaded, Enum.Parse(glow.PropertyType, "High"));
+            ((Setting)loaded).SetDefaults();
+            Check("reset returns to the low brightness", glow.GetValue(loaded).ToString() == "Low");
+
+            var read = mod.GetType("TurkishSignBuilder.Systems.GlowLevels", true).GetMethod("GetLuminance");
+            float Luminance(string level)
+            {
+                glow.SetValue(settings, Enum.Parse(glow.PropertyType, level));
+                return (float)read.Invoke(null, new[] { settings });
+            }
+
+            float off = Luminance("Off"), low = Luminance("Low"), high = Luminance("High");
+            Check($"brightness levels rise gently: {off} < {low} < {high} cd/m2", off == 0 && low == 0.5f && high == 0.95f && (float)read.Invoke(null, new object[] { null }) == 0);
+        }
+
         /// <summary>LocalizationManager'ın kurucusu oyunun varlık veritabanını açar; aynı alanlar elle doldurulur.</summary>
         private static LocalizationManager CreateLocalizationManager()
         {
@@ -172,7 +206,7 @@ namespace TurkishSignBuilder.Tools
         }
 
         /// <summary>Oyunun bu ayar sınıfı için ürettiği sayfada görünen tüm metin kimlikleri.</summary>
-        private static HashSet<string> GetPageTextIds(Setting settings, string id, Type enumType)
+        private static HashSet<string> GetPageTextIds(Setting settings, string id, params Type[] enumTypes)
         {
             var ids = new HashSet<string> { $"Options.SECTION[{id}]" };
             var page = settings.GetPageData(id, true);
@@ -187,8 +221,14 @@ namespace TurkishSignBuilder.Tools
                 }
             }
 
-            foreach (var member in AutomaticSettings.GetEnumValues(enumType, "Options." + id))
-                ids.Add(member.displayName.id);
+            foreach (var enumType in enumTypes)
+            {
+                // Oyun kimliği tip adını büyük harfe çevirerek kurar; "i" Türkçe Windows'ta İ olur.
+                Check($"{enumType.Name} has the same id on a Turkish system", !enumType.Name.Contains("i"));
+                foreach (var member in AutomaticSettings.GetEnumValues(enumType, "Options." + id))
+                    ids.Add(member.displayName.id);
+            }
+
             foreach (var textId in ids)
                 Console.WriteLine("      " + textId);
             return ids;

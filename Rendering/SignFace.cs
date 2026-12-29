@@ -29,11 +29,12 @@ namespace TurkishSignBuilder.Rendering
             LanePitch = lanePitch;
         }
 
-        public void AddPanel(SignScene scene, double x)
+        /// <param name="y">Üstteki levhaya göre konum; yalnızca isim levhasının altındaki uzunluk panelinde sıfırdan büyüktür.</param>
+        public void AddPanel(SignScene scene, double x, double y = 0)
         {
-            m_Plates.Add(new SignPlate(scene, x, PlaqueZone, false));
+            m_Plates.Add(new SignPlate(scene, x, PlaqueZone + y, false));
             Width = Math.Max(Width, x + scene.Width);
-            Height = Math.Max(Height, scene.Height);
+            Height = Math.Max(Height, y + scene.Height);
         }
 
         public void AddJunctionPlaque(SignScene scene, double x)

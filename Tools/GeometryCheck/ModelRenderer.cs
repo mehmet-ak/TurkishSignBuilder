@@ -13,6 +13,9 @@ namespace TurkishSignBuilder.Tools
     {
         private static readonly Vec3 s_Light = new Vec3(-0.45f, 0.75f, -0.6f).Normalized;
 
+        /// <summary>Arkadan gelen zayıf ışık; arka görünüşte kiriş ve braketler levhadan ayırt edilsin.</summary>
+        private static readonly Vec3 s_Fill = new Vec3(0.8f, 0.45f, 0.4f).Normalized;
+
         public static SignBitmap Render(SignModelData model, IReadOnlyList<SignBitmap> plates, Vec3 eye, Vec3 target, int width, int height, float fieldOfView = 50)
         {
             var bitmap = new SignBitmap(width, height);
@@ -74,7 +77,7 @@ namespace TurkishSignBuilder.Tools
                             wb *= b.W / w;
                             wc *= c.W / w;
                             var normal = mesh.Normals[ia] * wa + mesh.Normals[ib] * wb + mesh.Normals[ic] * wc;
-                            var light = 0.45f + 0.55f * Math.Max(0, Vec3.Dot(normal, s_Light));
+                            var light = 0.45f + 0.55f * Math.Max(0, Vec3.Dot(normal, s_Light)) + 0.45f * Math.Max(0, Vec3.Dot(normal, s_Fill));
                             (int R, int G, int B) color = s == SignModelData.ConcreteSubmesh ? (150, 148, 142) : (176, 180, 184);
                             if (s >= SignModelData.FirstPlateSubmesh)
                             {
@@ -84,7 +87,7 @@ namespace TurkishSignBuilder.Tools
                                 color = Sample(textures[plate], plates[plate].Width, plates[plate].Height, u, v);
                             }
 
-                            Set(bitmap, y * width + x, ((int)(color.R * light), (int)(color.G * light), (int)(color.B * light)));
+                            Set(bitmap, y * width + x, ((int)Math.Min(color.R * light, 255), (int)Math.Min(color.G * light, 255), (int)Math.Min(color.B * light, 255)));
                         }
                     }
                 }

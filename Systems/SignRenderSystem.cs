@@ -33,6 +33,13 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Bu oturumda konanlar, sırayla. Geri Al yalnızca bunları kaldırır, kayıttan gelenlere dokunmaz.</summary>
         private readonly List<PlacedSign> m_UndoStack = new List<PlacedSign>();
 
+        /// <summary>
+        /// Aynı görünen levhalar dokularını, ölçüleri de aynı olanlar mesh'lerini paylaşır. Buradan alınan her kaynak
+        /// bırakılmalıdır; son kullanıcıyla birlikte yok olur.
+        /// </summary>
+        private readonly SharedCache<SignConfig, SignAppearance> m_Appearances = new SharedCache<SignConfig, SignAppearance>();
+        private readonly SharedCache<(SignAppearance, SignStructure), SignModel> m_Models = new SharedCache<(SignAppearance, SignStructure), SignModel>();
+
         private SignModel m_GhostModel;
         private SignPlacement m_GhostPlacement;
         private SignMaterials m_Materials;
@@ -52,6 +59,9 @@ namespace TurkishSignBuilder.Systems
 
         protected override void OnUpdate()
         {
+            // Ayarlar ekranından değişebilir; malzemeler yalnızca değer değişince güncellenir.
+            m_Materials?.SetGlow(GlowLevels.GetLuminance(Mod.Settings));
+
             foreach (var sign in m_Placed)
             {
                 if (sign.Model == null || (sign == Selected && GhostReplacesSelected && m_GhostModel != null))
@@ -70,26 +80,9 @@ namespace TurkishSignBuilder.Systems
             if (ReferenceEquals(config, m_FailedConfig))
                 return null;
 
-            var key = SignAppearance.CreateKey(config);
-            var shared = m_Placed.Select(s => s.Model?.Appearance).FirstOrDefault(a => a != null && a.Matches(key));
-            if (shared != null)
-            {
-                shared.Acquire();
-                return shared;
-            }
-
             try
             {
-                if (m_Materials == null)
-                {
-                    m_Materials = new SignMaterials();
-                    Mod.log.Info($"{Mod.LogPrefix} 3D materials created with shader {m_Materials.ShaderName}");
-                }
-
-                var watch = Stopwatch.StartNew();
-                var appearance = new SignAppearance(config, m_Materials);
-                Mod.log.Info($"{Mod.LogPrefix} 3D face textures created in {watch.ElapsedMilliseconds} ms: {appearance.DescribeTextures()}");
-                return appearance;
+                return m_Appearances.Acquire(config.CreateFaceKey(), () => CreateAppearance(config));
             }
             catch (Exception exception)
             {
@@ -99,11 +92,30 @@ namespace TurkishSignBuilder.Systems
             }
         }
 
+        private SignAppearance CreateAppearance(SignConfig config)
+        {
+            if (m_Materials == null)
+            {
+                m_Materials = new SignMaterials();
+                Mod.log.Info($"{Mod.LogPrefix} 3D materials created with shader {m_Materials.ShaderName}");
+            }
+
+            var watch = Stopwatch.StartNew();
+            var appearance = new SignAppearance(config, m_Materials);
+            Mod.log.Info($"{Mod.LogPrefix} 3D face textures created in {watch.ElapsedMilliseconds} ms: {appearance.DescribeTextures()}");
+            return appearance;
+        }
+
+        private SignModel AcquireModel(SignAppearance appearance, SignStructure structure)
+        {
+            return m_Models.Acquire((appearance, structure), () => new SignModel(appearance, structure));
+        }
+
         internal void ShowGhost(SignAppearance appearance, SignPlacement placement)
         {
             if (m_GhostModel == null || m_GhostModel.Appearance != appearance || !m_GhostModel.Structure.Equals(placement.Structure))
             {
-                var model = new SignModel(appearance, placement.Structure);
+                var model = AcquireModel(appearance, placement.Structure);
                 HideGhost();
                 m_GhostModel = model;
             }
@@ -148,7 +160,7 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Tabelanın içeriğini ve ölçülerini yeniler; yeni model hazır olmadan eskisi bırakılmaz.</summary>
         internal void Change(PlacedSign sign, SignConfig config, SignAppearance appearance, SignPlacement placement)
         {
-            var model = new SignModel(appearance, placement.Structure);
+            var model = AcquireModel(appearance, placement.Structure);
             sign.Model?.Release();
             sign.Model = model;
             sign.Config = config;
@@ -214,13 +226,26 @@ namespace TurkishSignBuilder.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
+            // Önceki şehrin tabelaları, önizlemesi ve aracı bu noktada bırakılmış olmalı.
+            if (m_Placed.All(s => s.Model == null))
+                CheckReleased();
             if (m_Placed.Count == 0)
                 return;
 
             var watch = Stopwatch.StartNew();
             foreach (var sign in m_Placed.Where(s => s.Model == null))
                 CreateModel(sign);
-            Mod.log.Info($"{Mod.LogPrefix} {m_Placed.Count(s => s.Model != null)} of {m_Placed.Count} saved signs rebuilt in {watch.ElapsedMilliseconds} ms");
+            Mod.log.Info($"{Mod.LogPrefix} {m_Placed.Count(s => s.Model != null)} of {m_Placed.Count} saved signs rebuilt in {watch.ElapsedMilliseconds} ms, "
+                + $"sharing {m_Appearances.Count} face texture sets and {m_Models.Count} meshes");
+        }
+
+        /// <summary>Kullanılmayan GPU kaynağı kalmadığını denetler; kaldıysa loglar ve yok eder.</summary>
+        private void CheckReleased()
+        {
+            // Modeller görünümlerini kendileri bırakır; bu yüzden önce onlar.
+            int models = m_Models.DestroyAll(), appearances = m_Appearances.DestroyAll();
+            if (models + appearances > 0)
+                Mod.log.Warn($"{Mod.LogPrefix} {models} meshes and {appearances} face texture sets were still in use and have been destroyed");
         }
 
         private void CreateModel(PlacedSign sign)
@@ -231,7 +256,7 @@ namespace TurkishSignBuilder.Systems
 
             try
             {
-                sign.Model = new SignModel(appearance, sign.Placement.Structure);
+                sign.Model = AcquireModel(appearance, sign.Placement.Structure);
             }
             catch (Exception exception)
             {
@@ -247,6 +272,7 @@ namespace TurkishSignBuilder.Systems
         {
             HideGhost();
             RemoveAll();
+            CheckReleased();
             m_Materials?.Destroy();
             m_Materials = null;
             base.OnDestroy();

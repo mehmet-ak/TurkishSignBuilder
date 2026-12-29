@@ -145,7 +145,17 @@ namespace TurkishSignBuilder.Rendering
             m_HasBlackFigure = hasBlackFigure;
         }
 
-        public SignColor GetColor(SignColor original, SignColor foreground, SignColor? monochromeGround)
+        /// <summary>(x, y) sol üst köşedir; en-boy oranı korunur.</summary>
+        public void Draw(SignScene scene, double x, double y, double width, SignColor foreground, SignColor? monochromeGround = null)
+        {
+            var bounds = Image.Bounds;
+            var k = width / bounds.Width;
+            var matrix = new Matrix2D(k, 0, 0, k, x - bounds.MinX * k, y - bounds.MinY * k);
+            foreach (var shape in Image.Shapes)
+                scene.Add(shape.Path, matrix, GetColor(shape.Color, foreground, monochromeGround));
+        }
+
+        private SignColor GetColor(SignColor original, SignColor foreground, SignColor? monochromeGround)
         {
             if (IsFigure)
                 return foreground;

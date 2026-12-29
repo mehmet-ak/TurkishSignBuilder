@@ -52,18 +52,26 @@ namespace TurkishSignBuilder.Tools
             CheckReferences(mod);
 
             var editorType = mod.GetType("TurkishSignBuilder.Systems.SignEditor", true);
-            var editor = Activator.CreateInstance(editorType, log);
-            s_Bindings = ((IEnumerable)editorType.GetProperty("Bindings").GetValue(editor)).Cast<BindingBase>()
-                .ToDictionary(b => b.name, b => (IBinding)b);
+            var editor = CreateEditor(editorType, log);
+            s_Bindings = GetBindings(editorType, editor);
             Console.WriteLine($"{s_Bindings.Count} bindings constructed");
 
             CheckNames(File.ReadAllText(bindingsPath));
+            CheckEnums(mod, File.ReadAllText(bindingsPath));
             CheckScenarios();
+            CheckNameSigns();
+            CheckFineTuning();
+            CheckPresets(editorType, editor);
             CheckPlacement(editorType, editor);
             CheckLanguage(editorType, editor);
             CheckReset(editorType, editor);
             CheckDictionaries(mod, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(bindingsPath)), "locale"));
             CheckSettings(mod);
+        }
+
+        private static Dictionary<string, IBinding> GetBindings(Type editorType, object editor)
+        {
+            return ((IEnumerable)editorType.GetProperty("Bindings").GetValue(editor)).Cast<BindingBase>().ToDictionary(b => b.name, b => (IBinding)b);
         }
 
         /// <summary>
@@ -119,6 +127,75 @@ namespace TurkishSignBuilder.Tools
             }
 
             Check("no unused C# bindings: " + string.Join(", ", s_Bindings.Keys.Except(used)), used.SetEquals(s_Bindings.Keys));
+        }
+
+        /// <summary>bindings.ts'teki birleşim tipleri, C# enum'larıyla aynı adları taşımalı.</summary>
+        private static void CheckEnums(Assembly mod, string source)
+        {
+            foreach (var name in new[] { "CarrierType", "RoadTheme", "SignTemplate", "ArrowType", "PlaqueColor", "StructureFigure", "BuiltInPreset", "FootingMode" })
+            {
+                var text = Regex.Match(source, $"type {name} =([^;]*);").Groups[1].Value;
+                var values = Regex.Matches(text, "\"(\\w+)\"").Cast<Match>().Select(m => m.Groups[1].Value);
+                Check($"UI and C# agree on {name}", values.OrderBy(v => v).SequenceEqual(Enum.GetNames(mod.GetType("TurkishSignBuilder.Domain." + name, true)).OrderBy(v => v)));
+            }
+        }
+
+        /// <summary>Meskûn mahal ve yapı şablonları ile turistik tema. Taslağı bulduğu gibi bırakır.</summary>
+        private static void CheckNameSigns()
+        {
+            string Preview() => (string)Value("previewImage");
+            var before = ConfigJson();
+            var images = new HashSet<string> { Preview() };
+            void ExpectNewPreview(string title) => Check(title + " redraws the preview", Preview().StartsWith("data:image/png;base64,") && images.Add(Preview()));
+
+            Expect("the draft has sample names", "\"placeName\":\"Ankara\",\"population\":\"5864049\",\"elevation\":\"938\",\"isSettlementEnd\":false,\"structureFigure\":\"Tunnel\",\"structureName\":\"Hereke Tüneli\",\"structureLength\":\"1250\"");
+            Trigger("setTemplate", "Settlement");
+            ExpectNewPreview("settlement");
+            Trigger("setSettlementEnd", true);
+            ExpectNewPreview("the red stripe");
+            Trigger("setPlaceName", "  Iğdır ");
+            Trigger("setPopulation", "");
+            ExpectNewPreview("an empty population");
+            Trigger("setElevation", "850 m");
+            Expect("settlement fields are trimmed and stored", "\"template\":\"Settlement\"");
+            Expect("settlement fields reach the UI", "\"placeName\":\"Iğdır\",\"population\":\"\",\"elevation\":\"850 m\",\"isSettlementEnd\":true");
+            Trigger("setPlaceName", new string('x', 60));
+            Expect("long names are cut", "\"placeName\":\"" + new string('x', 40) + "\"");
+
+            Trigger("setTemplate", "StructureInfo");
+            ExpectNewPreview("structure");
+            Trigger("setTheme", "TouristBrown");
+            ExpectNewPreview("the tourist theme");
+            foreach (var figure in new[] { "Bridge", "None" })
+            {
+                Trigger("setStructureFigure", figure);
+                ExpectNewPreview($"figure {figure}");
+            }
+
+            Trigger("setStructureFigure", "Viaduct");
+            Trigger("setStructureName", "Ortaköy Viyadüğü");
+            Trigger("setStructureLength", "");
+            ExpectNewPreview("an empty length");
+            Expect("structure fields reach the UI", "\"structureFigure\":\"None\",\"structureName\":\"Ortaköy Viyadüğü\",\"structureLength\":\"\"");
+
+            Trigger("setTemplate", "ExitDiverge");
+            Trigger("setSubBoxTheme", "TouristBrown");
+            Check("a tourist box cannot repeat the tourist ground", !ConfigJson().Contains("\"subBoxTheme\":\"TouristBrown\""));
+            Trigger("setTheme", "HighwayGreen");
+            Trigger("setSubBoxTheme", "TouristBrown");
+            Expect("a tourist box fits a green sign", "\"subBoxTheme\":\"TouristBrown\"");
+
+            foreach (var (name, text) in new[] { ("setSubBoxTheme", "UrbanWhite"), ("setTheme", "StateRoadBlue"), ("setTemplate", "LaneOverhead"), ("setPlaceName", "Ankara"), ("setPopulation", "5864049"),
+                ("setElevation", "938"), ("setStructureFigure", "Tunnel"), ("setStructureName", "Hereke Tüneli"), ("setStructureLength", "1250") })
+                Trigger(name, text);
+            Trigger("setSettlementEnd", false);
+            Trigger("setPanelTheme", 0, "HighwayGreen");
+            Trigger("setBlockBoxTheme", 0, 0, "TouristBrown");
+            Expect("a bay accepts a tourist box", "\"blocks\":[{\"boxTheme\":\"TouristBrown\"");
+            Trigger("setPanelTheme", 0, "TouristBrown");
+            Expect("a tourist bay turns it plain", "\"theme\":\"TouristBrown\",\"arrowType\":\"DownLane\",\"exitDistance\":\"\",\"junctionNo\":\"\",\"junctionColor\":\"Orange\",\"blocks\":[{\"boxTheme\":\"None\"");
+            Trigger("setPanelTheme", 0, "StateRoadBlue");
+            Check("the draft is restored", ConfigJson() == before);
         }
 
         private static void CheckScenarios()

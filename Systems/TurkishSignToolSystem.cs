@@ -378,7 +378,8 @@ namespace TurkishSignBuilder.Systems
                 + FormattableString.Invariant($"width={profile.RightEdge - profile.LeftEdge:0.0} m [{profile.LeftEdge:0.0}; {profile.RightEdge:0.0}], ")
                 + FormattableString.Invariant($"lanes in cursor direction={profile.ForwardLaneCount} of {profile.Lanes.Count} ")
                 + $"[{string.Join("; ", profile.ForwardLanes.Select(l => FormattableString.Invariant($"{l.Center:0.0}")))}], "
-                + $"direction={(road.Reversed ? "against" : "along")} the curve");
+                + $"direction={(road.Reversed ? "against" : "along")} the curve, "
+                + FormattableString.Invariant($"{(profile.Surface.IsElevated ? "elevated deck" : "ground")}, surface left={profile.Surface.Left:0.00} m, right={profile.Surface.Right:0.00} m, lanes={profile.Surface.Lanes:0.00} m"));
         }
 
         private void Rotate()
@@ -398,13 +399,11 @@ namespace TurkishSignBuilder.Systems
             var config = m_UISystem.CurrentConfig;
             if (!ReferenceEquals(config, m_Config))
             {
+                // Görünüm değişmediyse önbellek aynı dokuları verir; eskisi bu yüzden sonra bırakılır.
+                var previous = m_Appearance;
                 m_Config = config;
-                if (m_Appearance == null || !m_Appearance.Matches(SignAppearance.CreateKey(config)))
-                {
-                    var previous = m_Appearance;
-                    m_Appearance = m_RenderSystem.AcquireAppearance(config);
-                    previous?.Release();
-                }
+                m_Appearance = m_RenderSystem.AcquireAppearance(config);
+                previous?.Release();
             }
 
             m_RenderSystem.GhostReplacesSelected = m_Moving;

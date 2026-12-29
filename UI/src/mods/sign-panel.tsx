@@ -1,6 +1,8 @@
 import classNames from "classnames";
 import { useValue } from "cs2/api";
-import { Panel, Portal, Scrollable } from "cs2/ui";
+import { FOCUS_DISABLED } from "cs2/input";
+import { Button, Panel, Portal, Scrollable, Tooltip } from "cs2/ui";
+import { useState } from "react";
 import {
     CarrierType,
     config$,
@@ -21,27 +23,28 @@ import {
     setTheme,
     SignConfig,
     SignTemplate,
+    toolMode$,
 } from "bindings";
 import { Strings, useStrings } from "locale";
-import { DestinationsField, Field, LANE_COUNTS, Option, OptionRow, splitLines, themeOptions } from "./fields";
+import { DestinationsField, Field, LANE_COUNTS, OptionRow, splitLines, themeOptions, toOptions } from "./fields";
+import { FineTuning } from "./fine-tuning";
 import { LanguageSwitch } from "./language-switch";
+import { SettlementFields, StructureFields } from "./name-signs";
 import { PanelFields, PanelTabs } from "./lane-panels";
 import { PlacementBar } from "./placement-bar";
+import { PresetList } from "./preset-list";
 import styles from "./sign-panel.module.scss";
 import { TextField } from "./text-field";
 
-const CARRIERS: CarrierType[] = ["FullGantry", "CantileverL", "TwinPost", "SinglePost"];
-const TEMPLATES: SignTemplate[] = ["LaneOverhead", "ExitDiverge", "DistanceKm"];
-
-const toOptions = <T extends string>(values: T[], labels: Record<T, string>): Option<T>[] =>
-    values.map((value) => ({ value, label: labels[value] }));
+const CARRIERS: CarrierType[] = ["FullGantry", "CantileverL", "CantileverT", "TwinPost", "SinglePost", "BridgeMount"];
+const TEMPLATES: SignTemplate[] = ["LaneOverhead", "ExitDiverge", "DistanceKm", "Settlement", "StructureInfo"];
 
 interface FieldsProps {
     config: SignConfig;
     strings: Strings;
 }
 
-/** Tek levhalı şablonların (çıkış ve mesafe) alanları. */
+/** Çıkış ve mesafe şablonlarının ortak alanları. */
 const SingleSignFields = ({ config, strings }: FieldsProps) => (
     <>
         <Field label={strings.roadTheme}>
@@ -103,12 +106,58 @@ const ExitFields = ({ config, strings }: FieldsProps) => (
     </>
 );
 
+const TemplateFields = ({ config, strings }: FieldsProps) => {
+    switch (config.template) {
+        case "LaneOverhead":
+            return <PanelFields panels={config.panels} />;
+        case "Settlement":
+            return <SettlementFields config={config} />;
+        case "StructureInfo":
+            return <StructureFields config={config} />;
+        default:
+            return (
+                <>
+                    <SingleSignFields config={config} strings={strings} />
+                    {config.template === "ExitDiverge" && <ExitFields config={config} strings={strings} />}
+                </>
+            );
+    }
+};
+
+interface PresetsButtonProps {
+    active: boolean;
+    onToggle: () => void;
+}
+
+/** Şablon listesini, alanların yerinde açar; panel uzamaz. Başlık paneli sürükler, düğme sürüklemeyi başlatmaz. */
+const PresetsButton = ({ active, onToggle }: PresetsButtonProps) => {
+    const strings = useStrings();
+
+    return (
+        <Tooltip tooltip={strings.presetsTooltip}>
+            <div className={styles.headerButton} onMouseDown={(e) => e.stopPropagation()}>
+                <Button
+                    variant="flat"
+                    focusKey={FOCUS_DISABLED}
+                    className={classNames(styles.presetsButton, active && styles.selected)}
+                    selected={active}
+                    onSelect={onToggle}
+                >
+                    {strings.presets}
+                </Button>
+            </div>
+        </Tooltip>
+    );
+};
+
 export const SignPanel = () => {
     const strings = useStrings();
     const visible = useValue(panelVisible$);
     const config = useValue(config$);
     const previewImage = useValue(previewImage$);
     const hasSelection = useValue(hasSelection$);
+    const isPlacing = useValue(toolMode$) === "Place";
+    const [showPresets, setShowPresets] = useState(false);
 
     if (!visible || !config) return null;
 
@@ -123,6 +172,7 @@ export const SignPanel = () => {
                 header={
                     <>
                         <div className={styles.title}>{strings.title}</div>
+                        <PresetsButton active={showPresets} onToggle={() => setShowPresets(!showPresets)} />
                         <LanguageSwitch />
                     </>
                 }
@@ -130,10 +180,18 @@ export const SignPanel = () => {
             >
                 <div className={styles.content}>
                     <Field label={strings.carrier} inline>
-                        <OptionRow options={toOptions(CARRIERS, strings.carriers)} selected={config.carrier} onSelect={setCarrier} />
+                        <OptionRow
+                            options={toOptions(CARRIERS, strings.carriers, strings.carrierTooltips)}
+                            selected={config.carrier}
+                            onSelect={setCarrier}
+                        />
                     </Field>
                     <Field label={strings.template} inline>
-                        <OptionRow options={toOptions(TEMPLATES, strings.templates)} selected={config.template} onSelect={setTemplate} />
+                        <OptionRow
+                            options={toOptions(TEMPLATES, strings.templates, strings.templateTooltips)}
+                            selected={config.template}
+                            onSelect={setTemplate}
+                        />
                     </Field>
                     <div className={classNames(styles.preview, isPortal && styles.portalPreview)}>
                         {previewImage ? (
@@ -143,19 +201,19 @@ export const SignPanel = () => {
                         )}
                     </div>
                     {isPortal && <PanelTabs panels={config.panels} />}
-                    {/* Yalnızca bu bölüm kayar; önizleme, bölme sekmeleri ve yerleştirme çubuğu hep görünür. */}
+                    {/* Yalnızca bu bölüm kayar; önizleme, bölme sekmeleri ve alttaki çubuklar hep görünür. */}
                     <Scrollable
                         vertical
                         trackVisibility="scrollable"
-                        className={classNames(styles.body, hasSelection && styles.shortBody)}
-                    >
-                        {isPortal ? (
-                            <PanelFields panels={config.panels} />
-                        ) : (
-                            <SingleSignFields config={config} strings={strings} />
+                        className={classNames(
+                            styles.body,
+                            isPlacing && styles.placingBody,
+                            hasSelection && styles.selectionBody
                         )}
-                        {config.template === "ExitDiverge" && <ExitFields config={config} strings={strings} />}
+                    >
+                        {showPresets ? <PresetList /> : <TemplateFields config={config} strings={strings} />}
                     </Scrollable>
+                    {(isPlacing || hasSelection) && <FineTuning config={config} />}
                     <PlacementBar />
                 </div>
             </Panel>

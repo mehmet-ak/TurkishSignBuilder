@@ -1,3 +1,4 @@
+using System;
 using TurkishSignBuilder.Domain;
 using TurkishSignBuilder.Rendering;
 
@@ -24,6 +25,12 @@ namespace TurkishSignBuilder.Geometry
         /// <summary>Çevrilmemiş levhayı okuyan sürücünün gidiş yönü, Y ekseni etrafında derece.</summary>
         public float Heading { get; }
 
+        /// <summary>Köprü, viyadük veya köprülü rampa üstünde.</summary>
+        public bool IsElevated => Road != null && Road.Surface.IsElevated;
+
+        /// <summary>Tabliye altındaki arazinin en az bu kadar aşağıda olduğu yol, oyun öyle işaretlemese de yükseltilmiştir (metre).</summary>
+        public const float ElevatedHeight = 1;
+
         private SignSite(RoadProfile road, bool roadsideOnLeft, bool flipped, Vec3 position, float heading)
         {
             Road = road;
@@ -39,6 +46,31 @@ namespace TurkishSignBuilder.Geometry
         }
 
         public static SignSite OnTerrain(Vec3 position, float heading) => new SignSite(null, false, false, position, heading);
+
+        /// <summary>
+        /// Kendisi veya araziye göre yükseltilmiş olduğu anlaşılan kopyası. Zemindeki yolun altındaki arazi yolun kotuna
+        /// getirilmiştir; kesitin tamamının altında boşluk varsa yol köprüdedir. Eski kayıtların köprüdeki tabelaları da
+        /// düzenlenince böyle tanınır.
+        /// </summary>
+        public SignSite DetectElevation(Func<Vec3, float> groundHeight)
+        {
+            const float inset = 0.5f;
+
+            if (Road == null || IsElevated || groundHeight == null)
+                return this;
+
+            var radians = Heading * Math.PI / 180;
+            var right = new Vec3((float)Math.Cos(radians), 0, -(float)Math.Sin(radians));
+            foreach (var x in new[] { Road.LeftEdge + inset, (Road.LeftEdge + Road.RightEdge) / 2, Road.RightEdge - inset })
+            {
+                if (Position.Y - groundHeight(Position + right * x) <= ElevatedHeight)
+                    return this;
+            }
+
+            var surface = Road.Surface;
+            var road = Road.WithSurface(new RoadSurface(true, surface.Left, surface.Right, surface.Lanes));
+            return new SignSite(road, RoadsideOnLeft, Flipped, Position, Heading);
+        }
 
         public SignStructure CreateStructure(SignConfig config, SignFace face)
         {

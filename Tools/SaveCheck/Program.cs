@@ -14,7 +14,7 @@ namespace TurkishSignBuilder.Tools
 {
     /// <summary>
     /// Kayıt biçimini ve oyunun kaydetme düzenine uyumunu oyunu açmadan doğrular.
-    /// Kullanım: MonoCheck SaveCheck.exe TurkishSignBuilder.dll
+    /// Kullanım: MonoCheck SaveCheck.exe TurkishSignBuilder.dll [bir kayıttan çıkarılmış tabela verisi ...]
     /// </summary>
     internal static class Program
     {
@@ -28,6 +28,32 @@ namespace TurkishSignBuilder.Tools
             "AAEHAANLMTIDAQAAAQdJxJ9kxLFyAQEBAAAQwQAAEEECAABAwAAAYEAAAABAQAAAYEABAAAgQQAAoEEAAPDBAAA0QgJmZh7BZmYeQQAAoD8zM7M+AACwQDMz" +
             "E0AAACBBAACkQQAA8MEAAGFD";
 
+        /// <summary>Sürüm 2 ile yazılmış örnek (CreateGoldenV2); v1.1.0'ın geliştirme sürümü bununla kaydetti, değiştirilmez.</summary>
+        private const string GoldenV2 =
+            "AgAAAAEAAADUAAAAAAEAAwAAAAAAAAACAAACAgAAAAEAAAAAAgAFRC41NTABB1NlbMOndWsBAwABEEVmZXMgQW50aWsgS2VudGkBAAAAAwEAAAABAAABCMWe" +
+            "aXJpbmNlAQEBAAAQwQAAEEECAABAwAAAYEAAAABAQAAAYEABAAAgQQAAoEEAAPDBAAA0QgJmZh7BZmYeQQAAoD8zM7M+AACwQDMzE0AAACBBAACkQQAA8MEA" +
+            "AGFDCcSwxJ9uZWFkYQQyMTUwATUBARFHYWxhdGEgS8O2cHLDvHPDvAM0OTA=";
+
+        /// <summary>Yayımlanan v1.0.0 kodunun CreateVersion1Signs için yazdığı baytlar; hiç değiştirilmez.</summary>
+        private const string Version1Sample = "signs-v1.0.0.bin";
+
+        /// <summary>v1.1.0'ın geliştirme sürümünün (Aşama 6A, şema 2) kodunun yazdığı baytlar; hiç değiştirilmez.</summary>
+        private const string Version2Sample = "signs-6a.bin";
+
+        /// <summary>Aşama 6B'nin (şema 3) kodunun yazdığı baytlar; hiç değiştirilmez.</summary>
+        private const string Version3Sample = "signs-6b.bin";
+
+        /// <summary>Şema 4, köprüdeki portal ve kısa kaide (CreateGoldenV4); v1.1.0 yayımlandıktan sonra değiştirilmez.</summary>
+        private const string GoldenV4 =
+            "BAAAAAEAAACYAAAAAAEDAgAAAAAAAAACAAAAAQAAAADgwM3MzEACAADAvwAAQEAAAADAPwAAQEABAAAgQQAAoEEAAPDBAAA0QgIAAMjAzcy0QAAAwD+amZk+AACw" +
+            "QM3MTD4AACBBZmagQQAA8MEAADRCB0nEn2TEsXIGMTAxNzAwAzg1MAAAAAAFAAAAAAAAAAAAAAABAQHNzEw9AAAAAM3MTL4=";
+
+        /// <summary>Şema 3, köprü montajı ve T konsol (CreateGoldenV3); geliştirme sürümü bununla kaydetti, değiştirilmez.</summary>
+        private const string GoldenV3 =
+            "AwAAAAIAAABkAAAABQEDAgAAAAAAAAACAAAAAAAAIEEAAKBBAADwwQAANEIAAAAAP5qZmT4AALBAzcxMPwAAEEHNzKJBAADowQAAGEIHScSfZMSxcgYxMDE3MDAD" +
+            "ODUwAAAAACMAAAAe+///+f///2gAAAAEAQMCAAAAAAAAAAIAAAAAAAAgQQAAoEEAAPDBAAA0QgEAAMA/AADAP5qZmT4AALBAZmamPwAAEEHNzKJBAADowQAAGEIH" +
+            "ScSfZMSxcgYxMDE3MDADODUwAAAAACMAAAAe+///+f///w==";
+
         private static int s_Failures;
         private static int s_Checks;
 
@@ -37,6 +63,12 @@ namespace TurkishSignBuilder.Tools
             {
                 Console.WriteLine("Runtime: " + (Type.GetType("Mono.Runtime") != null ? "Mono" : ".NET Framework"));
                 CheckRoundTrip();
+                CheckSamples();
+                CheckGolden();
+                foreach (var path in args.Skip(1))
+                    CheckUpgrade(Path.GetFileName(path), File.ReadAllBytes(path));
+                CheckOffsetLimits();
+                CityChecks.Run(Check);
                 CheckEmptyAndUnknown();
                 CheckDamage();
                 CheckBlock();
@@ -57,7 +89,8 @@ namespace TurkishSignBuilder.Tools
             return new SignContentBlock { BoxTheme = box, RoadCode = code, Destinations = destinations.ToList() };
         }
 
-        private static List<SignConfig> CreateConfigs()
+        /// <summary>v1.0.0'ın kendi testindeki config'ler; Version1Sample bunlardan yazıldığı için değiştirilmez.</summary>
+        private static List<SignConfig> CreateVersion1Configs()
         {
             var portal = new SignConfig { Template = SignTemplate.LaneOverhead };
             portal.SetPanels(new[]
@@ -77,17 +110,66 @@ namespace TurkishSignBuilder.Tools
             };
             exit.SetTheme(RoadTheme.HighwayGreen);
             exit.SubBoxTheme = RoadTheme.StateRoadBlue;
-            return new List<SignConfig> { portal, exit, SignConfig.CreateDefault(), new SignConfig { RoadCode = "", LaneCount = 1 } };
+            var standard = new SignConfig { RoadCode = "D.100", Destinations = { "Ankara 190", "İstanbul 262" } };
+            return new List<SignConfig> { portal, exit, standard, new SignConfig { RoadCode = "", LaneCount = 1 } };
         }
 
+        private static List<SignConfig> CreateVersion2Configs()
+        {
+            var brown = new SignConfig { Template = SignTemplate.LaneOverhead };
+            brown.SetPanels(new[]
+            {
+                new SignPanelConfig { LaneSpan = 2, Theme = RoadTheme.StateRoadBlue, Blocks = { Block(null, "D.550", "Selçuk"), Block(RoadTheme.TouristBrown, "", "Efes Antik Kenti") } },
+                new SignPanelConfig { LaneSpan = 1, Theme = RoadTheme.TouristBrown, ArrowType = ArrowType.ExitRight, Blocks = { Block(null, "", "Şirince") } },
+            });
+            var exit = new SignConfig { Template = SignTemplate.ExitDiverge, SubBoxTheme = RoadTheme.TouristBrown, SubPanelDestinations = { "Truva" } };
+            var configs = new List<SignConfig>
+            {
+                brown, exit,
+                new SignConfig { Template = SignTemplate.Settlement, PlaceName = "Iğdır", Population = "101700", Elevation = "850" },
+                new SignConfig { Template = SignTemplate.Settlement, PlaceName = "ĞÜŞİÖÇ ğüşiöçı", IsSettlementEnd = true },
+                new SignConfig { Template = SignTemplate.StructureInfo, Theme = RoadTheme.TouristBrown, StructureFigure = StructureFigure.None, StructureName = "Beylerderesi Viyadüğü" },
+            };
+            foreach (StructureFigure figure in Enum.GetValues(typeof(StructureFigure)))
+                configs.Add(new SignConfig { Template = SignTemplate.StructureInfo, Theme = RoadTheme.HighwayGreen, StructureFigure = figure, StructureName = "Hereke Tüneli", StructureLength = "1250 m" });
+            return configs;
+        }
+
+        /// <summary>Tüm taşıyıcılar, her tabelada başka bir ince yerleşimle.</summary>
         private static List<SignRecord> CreateSigns()
+        {
+            var configs = CreateVersion3Configs();
+            for (var i = 0; i < configs.Count; i++)
+                configs[i].FootingMode = (FootingMode)(i % 3);
+
+            // Aynı tabelalar bir de köprüde: ölçülmüş ve şeritleri kaldırımdan alçak bir tabliye.
+            var deck = new RoadProfile(-7, 6.4f, new[] { new RoadLane(-1.5f, 3, false), new RoadLane(1.5f, 3, true) }, new RoadSurface(true, 0.05f, 0, -0.25f));
+            var signs = CreateSigns(configs, s_AllCarriers);
+            return signs.Concat(signs.Where(s => s.Placement.Site.Road != null && !s.Placement.Site.RoadsideOnLeft).Select(s =>
+                new SignRecord(s.Config, SignPlacement.Create(SignSite.OnRoad(deck, false, s.Placement.Site.Flipped, s.Placement.Site.Position, 12), s.Config, SignLayout.BuildFace(s.Config), Ground)))).ToList();
+        }
+
+        private static readonly CarrierType[] s_AllCarriers = (CarrierType[])Enum.GetValues(typeof(CarrierType));
+
+        private static List<SignConfig> CreateVersion3Configs()
+        {
+            var configs = CreateVersion1Configs().Concat(CreateVersion2Configs()).ToList();
+            for (var i = 0; i < configs.Count; i++)
+                configs[i].SetOffsets(i * 35 - 150, 120 - i * 65, i * 7 - 40);
+            return configs;
+        }
+
+        /// <summary>Sürüm 1 ve 2'nin taşıyıcıları; dondurulmuş örnekler bunlarla yazıldı.</summary>
+        private static readonly CarrierType[] s_OldCarriers = { CarrierType.FullGantry, CarrierType.CantileverL, CarrierType.TwinPost, CarrierType.SinglePost };
+
+        private static List<SignRecord> CreateSigns(IEnumerable<SignConfig> configs, CarrierType[] carriers)
         {
             var twoWay = new RoadProfile(-12.25f, 11.5f, new[] { new RoadLane(-5.2f, 3.5f, false), new RoadLane(1.75f, 3.5f, true), new RoadLane(5.25f, 3, true) });
             var oneWay = RoadProfile.CreateDefault(4);
             var signs = new List<SignRecord>();
-            foreach (var config in CreateConfigs())
+            foreach (var config in configs)
             {
-                foreach (CarrierType carrier in Enum.GetValues(typeof(CarrierType)))
+                foreach (var carrier in carriers)
                 {
                     var copy = config.Clone();
                     copy.Carrier = carrier;
@@ -110,10 +192,58 @@ namespace TurkishSignBuilder.Tools
         /// <summary>Ölçüleri hesaplanmadan elle verilmiş örnek; çizim kuralları değişse de baytları aynı kalır.</summary>
         private static List<SignRecord> CreateGolden()
         {
-            var config = CreateConfigs()[0];
+            var config = CreateVersion1Configs()[0];
             config.Carrier = CarrierType.FullGantry;
+            return CreateGolden(config);
+        }
+
+        private static List<SignRecord> CreateGoldenV2()
+        {
+            var config = CreateVersion2Configs()[0];
+            config.Carrier = CarrierType.FullGantry;
+            config.PlaceName = "İğneada";
+            config.Population = "2150";
+            config.Elevation = "5";
+            config.IsSettlementEnd = true;
+            config.StructureFigure = StructureFigure.Bridge;
+            config.StructureName = "Galata Köprüsü";
+            config.StructureLength = "490";
+            return CreateGolden(config);
+        }
+
+        private static List<SignRecord> CreateGoldenV3()
+        {
+            var config = CreateVersion2Configs()[2];
+            config.Carrier = CarrierType.BridgeMount;
+            config.SetOffsets(35, -1250, -7);
+            var site = SignSite.OnTerrain(new Vec3(10, 20, -30), 45);
+            var mount = SignStructure.Restore(CarrierType.BridgeMount, new float[0], 0.5f, 0.3f, 5.5f, 0.8f, compact: false);
+            var tee = config.Clone();
+            tee.Carrier = CarrierType.CantileverT;
+            var pole = SignStructure.Restore(CarrierType.CantileverT, new[] { 1.5f }, 1.5f, 0.3f, 5.5f, 1.3f, compact: false);
+            return new List<SignRecord>
+            {
+                new SignRecord(config, new SignPlacement(site, mount, new Vec3(9, 20.35f, -29), 38)),
+                new SignRecord(tee, new SignPlacement(site, pole, new Vec3(9, 20.35f, -29), 38)),
+            };
+        }
+
+        private static List<SignRecord> CreateGoldenV4()
+        {
+            var config = CreateVersion2Configs()[2];
+            config.Carrier = CarrierType.FullGantry;
+            config.SetOffsets(5, 0, 0);
+            config.FootingMode = FootingMode.Compact;
+            var deck = new RoadProfile(-7, 6.4f, new[] { new RoadLane(-1.5f, 3, false), new RoadLane(1.5f, 3, true) }, new RoadSurface(true, 0.05f, 0, -0.2f));
+            var site = SignSite.OnRoad(deck, false, false, new Vec3(10, 20, -30), 45);
+            var structure = SignStructure.Restore(CarrierType.FullGantry, new[] { -6.25f, 5.65f }, 1.5f, 0.3f, 5.5f, 0.2f, compact: true);
+            return new List<SignRecord> { new SignRecord(config, new SignPlacement(site, structure, new Vec3(10, 20.05f, -30), 45)) };
+        }
+
+        private static List<SignRecord> CreateGolden(SignConfig config)
+        {
             var road = new RoadProfile(-9, 9, new[] { new RoadLane(-3, 3.5f, false), new RoadLane(3, 3.5f, true) });
-            var structure = SignStructure.Restore(CarrierType.FullGantry, new[] { -9.9f, 9.9f }, 1.25f, 0.35f, 5.5f, 2.3f);
+            var structure = SignStructure.Restore(CarrierType.FullGantry, new[] { -9.9f, 9.9f }, 1.25f, 0.35f, 5.5f, 2.3f, compact: false);
             var site = SignSite.OnRoad(road, true, true, new Vec3(10, 20, -30), 45);
             return new List<SignRecord> { new SignRecord(config, new SignPlacement(site, structure, new Vec3(10, 20.5f, -30), 225)) };
         }
@@ -144,21 +274,132 @@ namespace TurkishSignBuilder.Tools
             Check("restored signs build the same mesh", signs.Zip(content.Signs, SameMesh).All(e => e));
             Check("restored sites recompute the same structure", content.Signs.All(s =>
                 SignPlacement.Create(s.Placement.Site, s.Config, SignLayout.BuildFace(s.Config), Ground).Structure.Equals(s.Placement.Structure)));
+        }
 
-            var golden = CreateGolden();
-            differences.Clear();
-            var stored = SignSaveFormat.Decode(Convert.FromBase64String(GoldenV1));
-            Check("the stored version 1 sample is still readable", stored.Signs.Count == 1 && stored.Problems.Count == 0);
-            if (stored.Signs.Count == 1)
+        private static bool SameFields(IReadOnlyList<SignRecord> expected, IReadOnlyList<SignRecord> actual)
+        {
+            var differences = new List<string>();
+            for (var i = 0; i < Math.Min(expected.Count, actual.Count); i++)
             {
-                Compare("Config", golden[0].Config, stored.Signs[0].Config, differences, covered);
-                Compare("Placement", golden[0].Placement, stored.Signs[0].Placement, differences, covered);
+                Compare($"#{i}.Config", expected[i].Config, actual[i].Config, differences, new Dictionary<string, HashSet<string>>());
+                Compare($"#{i}.Placement", expected[i].Placement, actual[i].Placement, differences, new Dictionary<string, HashSet<string>>());
             }
 
-            differences.ForEach(d => Console.WriteLine("      " + d));
-            Check("its fields are unchanged", differences.Count == 0);
-            if (SignSaveFormat.SchemaVersion == 1)
-                Check("version 1 is still written the same way", Convert.ToBase64String(SignSaveFormat.Encode(golden)) == GoldenV1);
+            differences.Take(10).ToList().ForEach(d => Console.WriteLine("      " + d));
+            return expected.Count == actual.Count && differences.Count == 0;
+        }
+
+        /// <summary>Eski kodların kendisinin yazdığı kayıtlar: her alan aynen gelir, yeni alanlar boş kalır.</summary>
+        private static void CheckSamples()
+        {
+            foreach (var (name, configs, carriers) in new[]
+            {
+                (Version1Sample, CreateVersion1Configs(), s_OldCarriers), (Version2Sample, CreateVersion2Configs(), s_OldCarriers), (Version3Sample, CreateVersion3Configs(), s_AllCarriers),
+            })
+            {
+                byte[] data;
+                using (var stream = typeof(Program).Assembly.GetManifestResourceStream(name))
+                using (var memory = new MemoryStream())
+                {
+                    stream.CopyTo(memory);
+                    data = memory.ToArray();
+                }
+
+                CheckUpgrade(name, data);
+                var expected = CreateSigns(configs, carriers);
+                var signs = SignSaveFormat.Decode(data).Signs;
+
+                // Örneklerin engebeli arazisinde bazı yollar 1 m'den yüksektedir. Kayıttan okunan tabela yazıldığı gibi durur; kısa kaideye ancak düzenlenince geçer.
+                var ground = expected.Select((s, i) => !s.Placement.Site.IsElevated ? i : -1).Where(i => i >= 0).ToList();
+                Check($"all {signs.Count} signs keep the geometry they were saved with", signs.Count == expected.Count && signs.All(s => !s.Placement.Structure.IsCompact && !s.Placement.Site.IsElevated));
+                Check($"the {ground.Count} signs on ground roads and terrain are still placed exactly the same way", ground.Count > signs.Count / 4
+                    && SameFields(ground.Select(i => expected[i]).ToList(), ground.Select(i => signs[i]).ToList()) && ground.All(i => SameMesh(expected[i], signs[i])));
+                Check("configs are unchanged", expected.Zip(signs, (a, b) => a.Config.Equals(b.Config)).All(e => e));
+            }
+        }
+
+        /// <summary>Eski sürüm verisi hiçbir bayt kaybetmeden bugünkü sürüme geçer. Gerçek kayıtlardan çıkarılan veriyle de çalışır.</summary>
+        private static void CheckUpgrade(string name, byte[] data)
+        {
+            Console.WriteLine($"Upgrade of {name}:");
+            var version = BitConverter.ToInt32(data, 0);
+            Check($"the data is version {version}, older than the current one", version >= 1 && version < SignSaveFormat.SchemaVersion);
+            var old = SignSaveFormat.Decode(data);
+            Check($"{old.Signs.Count} of {BitConverter.ToInt32(data, 4)} signs read without problems",
+                old.Version == version && old.Signs.Count == BitConverter.ToInt32(data, 4) && old.Problems.Count == 0 && !old.Unreadable);
+            if (version == 1)
+                Check("the fields of version 2 are empty", old.Signs.All(s => s.Config.PlaceName == "" && s.Config.Population == "" && s.Config.Elevation == "" && !s.Config.IsSettlementEnd
+                    && s.Config.StructureFigure == StructureFigure.Tunnel && s.Config.StructureName == "" && s.Config.StructureLength == ""));
+            if (version <= 2)
+                Check("height, sideways and angle offsets are 0", old.Signs.All(s => s.Config.HeightOffset == 0 && s.Config.LateralOffset == 0 && s.Config.AngleOffset == 0));
+            Check("the footing mode is Auto", old.Signs.All(s => s.Config.FootingMode == FootingMode.Auto));
+
+            var upgraded = SignSaveFormat.Encode(old.Signs);
+            List<byte[]> before = SplitSigns(data), after = SplitSigns(upgraded);
+            // Sürüm 2: beş boş metin, bir mantıksal değer ve bir enum. Sürüm 3: üç tam sayı. Sürüm 4: kaide modu, kısa kaide, yükseltilmiş yol ve üç kot.
+            var level = BitConverter.GetBytes(-0.2f);
+            var empty = new byte[(version == 1 ? 7 : 0) + (version <= 2 ? 3 * sizeof(int) : 0) + 3].Concat(level).Concat(level).Concat(level).ToArray();
+            Check("saving again keeps every old byte and only appends the empty new fields", BitConverter.ToInt32(upgraded, 0) == SignSaveFormat.SchemaVersion
+                && before.Count == after.Count && before.Zip(after, (a, b) => b.SequenceEqual(a.Concat(empty))).All(e => e));
+            var again = SignSaveFormat.Decode(upgraded);
+            Check("the upgraded save holds the same signs", again.Version == SignSaveFormat.SchemaVersion && again.Problems.Count == 0 && SameFields(old.Signs, again.Signs));
+
+            // Eski bir tabelaya ince ayar yapılınca eski baytları değişmez.
+            old.Signs.ForEach(s => s.Config.FootingMode = FootingMode.Compact);
+            Check("filling the new fields leaves the old bytes alone", before.Zip(SplitSigns(SignSaveFormat.Encode(old.Signs)), (a, b) => b.Take(a.Length).SequenceEqual(a)).All(e => e));
+            Check("every sign can be drawn", old.Signs.All(s => new SignModelData(SignLayout.BuildFace(s.Config), s.Placement.Structure).Mesh.Positions.Count > 0));
+        }
+
+        private const int Version4Bytes = 3 + 3 * sizeof(float);
+
+        private static void CheckOffsetLimits()
+        {
+            var data = SignSaveFormat.Encode(CreateGolden());
+            var refused = Enumerable.Range(1, 3).All(i =>
+            {
+                var damaged = (byte[])data.Clone();
+                BitConverter.GetBytes(1000000).CopyTo(damaged, data.Length - Version4Bytes - i * sizeof(int));
+                var content = SignSaveFormat.Decode(damaged);
+                return content.Signs.Count == 0 && content.Problems.Count == 1;
+            });
+            Check("absurd offsets are refused", refused);
+        }
+
+        /// <summary>Verideki tabelaların ham baytları.</summary>
+        private static List<byte[]> SplitSigns(byte[] data)
+        {
+            var result = new List<byte[]>();
+            for (var position = 8; position < data.Length;)
+            {
+                var length = BitConverter.ToInt32(data, position);
+                result.Add(data.Skip(position + 4).Take(length).ToArray());
+                position += 4 + length;
+            }
+
+            return result;
+        }
+
+        private static void CheckGolden()
+        {
+            Console.WriteLine("Stored samples:");
+            foreach (var (version, text, expected) in new[] { (1, GoldenV1, CreateGolden()), (2, GoldenV2, CreateGoldenV2()), (3, GoldenV3, CreateGoldenV3()), (4, GoldenV4, CreateGoldenV4()) })
+            {
+                var stored = SignSaveFormat.Decode(Convert.FromBase64String(text));
+                Check($"version {version} is still readable and its fields are unchanged", stored.Version == version && stored.Problems.Count == 0 && SameFields(expected, stored.Signs));
+            }
+
+            var written = Convert.ToBase64String(SignSaveFormat.Encode(CreateGoldenV4()));
+            Check("the current version is still written the same way", SignSaveFormat.SchemaVersion == 4 && written == GoldenV4);
+            if (written != GoldenV4)
+                Console.WriteLine("      " + written);
+
+            // Eski sürümün başlığıyla gelen yeni tabela yanlış yorumlanmaz.
+            foreach (var (text, header, signs) in new[] { (GoldenV2, 1, 1), (GoldenV3, 2, 2), (GoldenV3, 1, 2), (GoldenV4, 3, 1) })
+            {
+                var mislabeled = Convert.FromBase64String(text);
+                mislabeled[0] = (byte)header;
+                Check($"new fields under a version {header} header are refused", SignSaveFormat.Decode(mislabeled).Problems.Count == signs);
+            }
         }
 
         private static bool SameMesh(SignRecord a, SignRecord b)
@@ -218,7 +459,7 @@ namespace TurkishSignBuilder.Tools
             var none = SignSaveFormat.Decode(new byte[0]);
             Check("save without any data", none.Signs.Count == 0 && none.Problems.Count == 0 && !none.Unreadable);
 
-            foreach (var version in new[] { 2, 99, 0, -1, int.MaxValue })
+            foreach (var version in new[] { 5, 99, 0, -1, int.MaxValue })
             {
                 var data = SignSaveFormat.Encode(CreateGolden());
                 BitConverter.GetBytes(version).CopyTo(data, 0);

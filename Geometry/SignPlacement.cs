@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using TurkishSignBuilder.Domain;
 using TurkishSignBuilder.Rendering;
 
@@ -35,28 +36,62 @@ namespace TurkishSignBuilder.Geometry
             Forward = new Vec3(sin, 0, cos);
         }
 
-        /// <summary>Taşıyıcıyı yere oturtur: pabuçlar ayakların altındaki en alçak zemine kadar uzar, şevde havada kalmaz.</summary>
+        /// <summary>
+        /// Taşıyıcıyı ince yerleşim ayarlarıyla birlikte yere oturtur. Uzayan kaide ayakların altındaki en alçak zemine kadar
+        /// iner, şevde veya yükseltilince havada kalmaz; kısa kaide yalnızca bastığı yüzeye gömülür.
+        /// </summary>
         /// <param name="groundHeight">Dünya noktasındaki arazi yüksekliği; arazi okunamıyorsa null.</param>
         public static SignPlacement Create(SignSite site, SignConfig config, SignFace face, Func<Vec3, float> groundHeight)
         {
-            var heading = site.Flipped ? site.Heading + 180 : site.Heading;
-            var result = new SignPlacement(site, site.CreateStructure(config, face), site.Position, heading);
-            if (groundHeight == null)
-                return result;
-
-            float lowest = float.MaxValue, highest = float.MinValue;
-            foreach (var post in result.Structure.Posts)
+            site = site.DetectElevation(groundHeight);
+            var result = Align(site, config, site.CreateStructure(config, face));
+            var position = result.Position;
+            float lowest = position.Y, highest = position.Y;
+            if (groundHeight != null && result.Structure.Posts.Count > 0)
             {
-                var height = groundHeight(result.Position + result.Right * post);
-                lowest = Math.Min(lowest, height);
-                highest = Math.Max(highest, height);
+                var heights = result.Structure.Posts.Select(post => groundHeight(result.Position + result.Right * post)).ToList();
+                lowest = heights.Min();
+                highest = heights.Max();
             }
 
             // Yol kenarı levhası yarma şevine gömülmesin; yol üstü levhalarda gabari yol yüzeyinden ölçülür.
-            var position = result.Position;
-            if (config.Carrier == CarrierType.TwinPost || config.Carrier == CarrierType.SinglePost)
-                position = new Vec3(position.X, Math.Max(position.Y, highest), position.Z);
-            return new SignPlacement(site, result.Structure.WithGroundDrop(position.Y - lowest), position, heading);
+            var level = position.Y;
+            if (!site.IsElevated && (config.Carrier == CarrierType.TwinPost || config.Carrier == CarrierType.SinglePost))
+                level = Math.Max(level, highest);
+            level += config.HeightOffset / 100f;
+
+            var structure = result.Structure;
+            if (structure.Posts.Count == 0)
+                structure = structure.WithGroundDrop(0); // Köprü montajının kaidesi yoktur; yüksekliği mesh'ini değiştirmez.
+            else if (config.FootingMode == FootingMode.ExtendToGround || config.FootingMode == FootingMode.Auto && !site.IsElevated)
+                structure = structure.WithGroundDrop(level - lowest);
+            else if (site.IsElevated)
+                structure = structure.WithCompactFooting(config.HeightOffset / 100f - GetDeckLevel(site, config, structure), onDeck: true);
+            else
+                structure = structure.WithCompactFooting(level - lowest, onDeck: false);
+            return new SignPlacement(site, structure, new Vec3(position.X, level, position.Z), result.Heading);
+        }
+
+        /// <summary>Ayakların bastığı en alçak tabliye yüzeyinin yol eğrisine göre kotu.</summary>
+        private static float GetDeckLevel(SignSite site, SignConfig config, SignStructure structure)
+        {
+            return structure.Posts.Min(post => site.Road.GetSurfaceAt((site.Flipped ? -post : post) + config.LateralOffset / 100f));
+        }
+
+        /// <summary>
+        /// Yataydaki yer. Yanal kaydırma yola diktir ve levhanın çevrilmesinden etkilenmez; ince açı taşıyıcıyı kendi
+        /// ortasında döndürür, böylece yol kenarındaki levha yol eksenine göre savrulmaz.
+        /// </summary>
+        private static SignPlacement Align(SignSite site, SignConfig config, SignStructure structure)
+        {
+            var along = new SignPlacement(site, structure, site.Position, site.Heading);
+            var position = site.Position + along.Right * (config.LateralOffset / 100f);
+            var straight = new SignPlacement(site, structure, position, site.Flipped ? site.Heading + 180 : site.Heading);
+            if (config.AngleOffset == 0)
+                return straight;
+
+            var turned = new SignPlacement(site, structure, position, straight.Heading + config.AngleOffset);
+            return new SignPlacement(site, structure, position + (straight.Right - turned.Right) * structure.Center, turned.Heading);
         }
 
         public override string ToString()

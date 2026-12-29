@@ -45,12 +45,19 @@ namespace TurkishSignBuilder.Geometry
         private const float PoleRadius = 0.2f, ArmSpacing = 0.8f, ArmRadius = 0.09f;
         private const float TwinPostRadius = 0.08f, SinglePostRadius = 0.06f;
 
+        // T konsol: direk, iki yana uzanan kutu kafes kirişin ortasından geçer.
+        private const float TeePoleRadius = 0.25f, TeeHalfDepth = 0.35f, TeeHeight = 0.9f, MinTeeArm = 1;
+
+        // Köprü montajı: iki yatay ray ve onları köprünün kenarına bağlayan braketler. Köprü levhanın arkasındadır (+Z).
+        private const float RailHalf = 0.05f, HangerDepth = 0.1f, MountReach = 0.7f, MountPlate = 0.02f, MountHalfWidth = 0.15f, MountPitch = 2.2f;
+
         /// <summary>Plaka ile onu taşıyan boru arasındaki dikey profilin derinliği ve yarı genişliği.</summary>
         private const float BracketDepth = 0.08f, BracketHalfWidth = 0.04f;
 
-        /// <summary>Beton pabucun yol yüzeyinden yüksekliği.</summary>
-        private const float FootingTop = 0.25f;
         private const float BasePlate = 0.04f;
+
+        /// <summary>Beton pabucun yol yüzeyinden yüksekliği.</summary>
+        private float FootingTop => m_Structure.IsCompact ? SignStructure.CompactTop : 0.25f;
 
         public MeshData Mesh { get; } = new MeshData();
         public IReadOnlyList<PlateBox> Plates { get; }
@@ -75,17 +82,23 @@ namespace TurkishSignBuilder.Geometry
             Mesh.UseSubmesh(SteelSubmesh);
 
             var panels = Plates.Where(p => !p.IsJunctionPlaque).ToList();
-            float bottom = panels.Min(p => p.Bottom), top = panels.Max(p => p.Top);
+            float bottom = panels.Min(p => p.Bottom), top = panels.Max(p => p.Top), left = panels.Min(p => p.Left), right = panels.Max(p => p.Right);
             switch (structure.Carrier)
             {
                 case CarrierType.FullGantry:
                     BuildGantry((bottom + top) / 2);
                     break;
                 case CarrierType.CantileverL:
-                    BuildCantilever((bottom + top) / 2, panels.Min(p => p.Left), panels.Max(p => p.Right));
+                    BuildCantilever((bottom + top) / 2, left, right);
+                    break;
+                case CarrierType.CantileverT:
+                    BuildTee((bottom + top) / 2, left, right);
+                    break;
+                case CarrierType.BridgeMount:
+                    BuildBridgeMount(bottom, top, left, right);
                     break;
                 default:
-                    BuildRoadside(bottom, top, panels.Min(p => p.Left), panels.Max(p => p.Right));
+                    BuildRoadside(bottom, top, left, right);
                     break;
             }
 
@@ -120,6 +133,8 @@ namespace TurkishSignBuilder.Geometry
             {
                 case CarrierType.FullGantry: return -TrussHalfDepth - ChordRadius;
                 case CarrierType.CantileverL: return -ArmRadius;
+                case CarrierType.CantileverT: return -TeeHalfDepth - ChordRadius;
+                case CarrierType.BridgeMount: return -RailHalf;
                 case CarrierType.TwinPost: return -TwinPostRadius;
                 default: return -SinglePostRadius;
             }
@@ -139,15 +154,19 @@ namespace TurkishSignBuilder.Geometry
         private void BuildPlates()
         {
             Mesh.UseSubmesh(SteelSubmesh);
-            var panelTop = Plates.Where(p => !p.IsJunctionPlaque).Max(p => p.Top);
+            float panelTop = Plates.Where(p => !p.IsJunctionPlaque).Max(p => p.Top), panelBottom = Plates.Min(p => p.Bottom);
             foreach (var plate in Plates)
             {
                 Mesh.AddBox(new Vec3(plate.Left, plate.Bottom, plate.Front), new Vec3(plate.Right, plate.Top, plate.Back), withFront: false);
                 AddHitBox(plate.Left, plate.Right, plate.Bottom, plate.Top, plate.Front, BeamFront);
 
+                // Uzunluk paneli, üstündeki isim levhasının aşağı uzayan profillerine asılır.
+                if (!plate.IsJunctionPlaque && plate.Top < panelTop)
+                    continue;
+
                 // Kavşak plakasının profilleri ana levhanın arkasına kadar iner; plaka havada kalmaz.
                 var margin = Math.Min(0.1f, plate.Height * 0.1f);
-                var bottom = plate.IsJunctionPlaque ? panelTop - 0.5f : plate.Bottom + margin;
+                var bottom = plate.IsJunctionPlaque ? Math.Max(panelTop - 0.5f, panelBottom) : panelBottom + margin;
                 foreach (var side in new[] { -0.3f, 0.3f })
                     AddBracket((plate.Left + plate.Right) / 2 + side * plate.Width, bottom, plate.Top - margin, plate.Back);
             }
@@ -173,26 +192,7 @@ namespace TurkishSignBuilder.Geometry
             const float depth = TrussHalfDepth + LegRadius;
             AddHitBox(left, right, low - ChordRadius, high + ChordRadius, -depth, depth);
 
-            var bays = Math.Max(2, (int)Math.Round((right - left) / TrussHeight));
-            var step = (right - left) / bays;
-            foreach (var z in new[] { -TrussHalfDepth, TrussHalfDepth })
-            {
-                Mesh.AddTube(new Vec3(left, low, z), new Vec3(right, low, z), ChordRadius, 8);
-                Mesh.AddTube(new Vec3(left, high, z), new Vec3(right, high, z), ChordRadius, 8);
-                for (var i = 0; i < bays; i++)
-                {
-                    float x0 = left + i * step, x1 = x0 + step;
-                    var rising = i % 2 == 0;
-                    Mesh.AddTube(new Vec3(x0, rising ? low : high, z), new Vec3(x1, rising ? high : low, z), BraceRadius, 6);
-                }
-            }
-
-            for (var i = 0; i <= bays; i++)
-            {
-                var x = left + i * step;
-                Mesh.AddTube(new Vec3(x, low, -TrussHalfDepth), new Vec3(x, low, TrussHalfDepth), BraceRadius, 6);
-                Mesh.AddTube(new Vec3(x, high, -TrussHalfDepth), new Vec3(x, high, TrussHalfDepth), BraceRadius, 6);
-            }
+            BuildTruss(left, right, low, high, TrussHalfDepth, Math.Max(2, (int)Math.Round((right - left) / TrussHeight)));
 
             foreach (var x in m_Structure.Posts)
             {
@@ -208,7 +208,84 @@ namespace TurkishSignBuilder.Geometry
                     Mesh.AddTube(new Vec3(x, y0, z0), new Vec3(x, y0 + legStep, -z0), BraceRadius, 6);
                 }
 
-                AddFooting(x, 0.45f, 0.8f);
+                AddFooting(x);
+            }
+        }
+
+        /// <summary>Dört borulu kutu kafes kiriş. <paramref name="to"/>, <paramref name="from"/>'un solunda da olabilir.</summary>
+        private void BuildTruss(float from, float to, float low, float high, float halfDepth, int bays)
+        {
+            var step = (to - from) / bays;
+            foreach (var z in new[] { -halfDepth, halfDepth })
+            {
+                Mesh.AddTube(new Vec3(from, low, z), new Vec3(to, low, z), ChordRadius, 8);
+                Mesh.AddTube(new Vec3(from, high, z), new Vec3(to, high, z), ChordRadius, 8);
+                for (var i = 0; i < bays; i++)
+                {
+                    float x0 = from + i * step, x1 = x0 + step;
+                    var rising = i % 2 == 0;
+                    Mesh.AddTube(new Vec3(x0, rising ? low : high, z), new Vec3(x1, rising ? high : low, z), BraceRadius, 6);
+                }
+            }
+
+            for (var i = 0; i <= bays; i++)
+            {
+                var x = from + i * step;
+                Mesh.AddTube(new Vec3(x, low, -halfDepth), new Vec3(x, low, halfDepth), BraceRadius, 6);
+                Mesh.AddTube(new Vec3(x, high, -halfDepth), new Vec3(x, high, halfDepth), BraceRadius, 6);
+            }
+        }
+
+        private void BuildTee(float beamCenter, float faceLeft, float faceRight)
+        {
+            const float depth = TeeHalfDepth + ChordRadius, collar = 0.04f;
+
+            var post = m_Structure.Posts[0];
+            float low = Math.Max(beamCenter - TeeHeight / 2, SignStructure.OverheadClearance + ChordRadius), high = low + TeeHeight, poleTop = high + 0.2f;
+
+            // İki kol direkten dışa doğru ayrı kurulur; çaprazlar birbirinin aynası olur.
+            float left = Math.Min(faceLeft + 0.1f, post - MinTeeArm), right = Math.Max(faceRight - 0.1f, post + MinTeeArm);
+            foreach (var tip in new[] { left, right })
+            {
+                BuildTruss(post, tip, low, high, TeeHalfDepth, Math.Max(1, (int)Math.Round(Math.Abs(tip - post) / TeeHeight)));
+                foreach (var z in new[] { -TeeHalfDepth, TeeHalfDepth })
+                    Mesh.AddTube(new Vec3(tip, low, z), new Vec3(tip, high, z), BraceRadius, 6);
+            }
+
+            AddHitBox(left, right, low - ChordRadius, high + ChordRadius, -depth, depth);
+            AddHitBox(post - TeePoleRadius, post + TeePoleRadius, FootingTop, poleTop, -TeePoleRadius, TeePoleRadius);
+            Mesh.AddTube(new Vec3(post, FootingTop, 0), new Vec3(post, poleTop, 0), TeePoleRadius, 20);
+
+            // Kirişi direğe bağlayan iki flanş; boruların kalınlığı içinde kalır, gabariye inmez.
+            foreach (var y in new[] { low, high })
+                Mesh.AddBox(new Vec3(post - TeeHalfDepth, y - collar, -TeeHalfDepth), new Vec3(post + TeeHalfDepth, y + collar, TeeHalfDepth));
+
+            AddFooting(post);
+        }
+
+        private void BuildBridgeMount(float bottom, float top, float left, float right)
+        {
+            var margin = (top - bottom) * 0.2f;
+            float low = bottom + margin, high = top - margin;
+            foreach (var y in new[] { low, high })
+                Mesh.AddBox(new Vec3(left + 0.05f, y - RailHalf, -RailHalf), new Vec3(right - 0.05f, y + RailHalf, RailHalf));
+            AddHitBox(left, right, low - RailHalf, high + RailHalf, -RailHalf, RailHalf);
+
+            var count = Math.Max(2, (int)Math.Round((right - left) / MountPitch));
+            const float back = RailHalf + HangerDepth;
+            var plate = Math.Min(0.18f, (high - low) * 0.3f);
+            for (var i = 0; i < count; i++)
+            {
+                var x = left + (i + 0.5f) * (right - left) / count;
+                Mesh.AddBox(new Vec3(x - RailHalf, low - 0.1f, RailHalf), new Vec3(x + RailHalf, high + 0.1f, back));
+                foreach (var y in new[] { low, high })
+                {
+                    Mesh.AddTube(new Vec3(x, y, back), new Vec3(x, y, MountReach - MountPlate), RailHalf * 0.8f, 8);
+                    Mesh.AddBox(new Vec3(x - MountHalfWidth, y - plate, MountReach - MountPlate), new Vec3(x + MountHalfWidth, y + plate, MountReach));
+                }
+
+                Mesh.AddTube(new Vec3(x, low, back), new Vec3(x, high, MountReach - MountPlate), BraceRadius, 6);
+                AddHitBox(x - MountHalfWidth, x + MountHalfWidth, low - 0.18f, high + 0.18f, RailHalf, MountReach);
             }
         }
 
@@ -233,7 +310,7 @@ namespace TurkishSignBuilder.Geometry
                 Mesh.AddTube(new Vec3(x0, i % 2 == 0 ? low : high, 0), new Vec3(x1, i % 2 == 0 ? high : low, 0), BraceRadius, 6);
             }
 
-            AddFooting(post, 0.7f, 0.7f);
+            AddFooting(post);
         }
 
         private void BuildRoadside(float bottom, float top, float left, float right)
@@ -244,7 +321,7 @@ namespace TurkishSignBuilder.Geometry
             {
                 AddHitBox(x - radius, x + radius, FootingTop, top, -radius, radius);
                 Mesh.AddTube(new Vec3(x, FootingTop, 0), new Vec3(x, top - 0.05f, 0), radius, 12);
-                AddFooting(x, twin ? 0.35f : 0.25f, twin ? 0.35f : 0.25f);
+                AddFooting(x);
             }
 
             // Plakaların dikey profilleri, direklere kelepçelenen iki yatay raya oturur.
@@ -253,8 +330,9 @@ namespace TurkishSignBuilder.Geometry
                 Mesh.AddBox(new Vec3(left + 0.05f, y - 0.04f, BeamFront), new Vec3(right - 0.05f, y + 0.04f, BeamFront + 0.05f));
         }
 
-        private void AddFooting(float x, float halfWidth, float halfDepth)
+        private void AddFooting(float x)
         {
+            var (halfWidth, halfDepth) = SignStructure.GetFooting(m_Structure.Carrier, m_Structure.IsCompact);
             float plateWidth = halfWidth * 0.75f, plateDepth = halfDepth * 0.85f;
             AddHitBox(x - halfWidth, x + halfWidth, -m_Structure.FoundationDepth, FootingTop + BasePlate, -halfDepth, halfDepth);
             Mesh.AddBox(new Vec3(x - plateWidth, FootingTop, -plateDepth), new Vec3(x + plateWidth, FootingTop + BasePlate, plateDepth));

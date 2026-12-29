@@ -18,12 +18,14 @@ export const THEME_COLORS: Record<RoadTheme, string> = {
     HighwayGreen: styles.highwayGreen,
     StateRoadBlue: styles.stateRoadBlue,
     UrbanWhite: styles.urbanWhite,
+    TouristBrown: styles.touristBrown,
 };
 
 export const themeOptions = (strings: Strings): Option<RoadTheme>[] => [
     { value: "HighwayGreen", label: strings.themes.HighwayGreen, swatchClass: styles.highwayGreen },
     { value: "StateRoadBlue", label: strings.themes.StateRoadBlue, swatchClass: styles.stateRoadBlue },
     { value: "UrbanWhite", label: strings.themes.UrbanWhite, swatchClass: styles.urbanWhite },
+    { value: "TouristBrown", label: strings.themes.TouristBrown, swatchClass: styles.touristBrown },
 ];
 
 export const LANE_COUNTS: Option<number>[] = Array.from({ length: MAX_LANES }, (_, i) => ({
@@ -47,6 +49,9 @@ export const Field = ({ label, className, inline, children }: FieldProps) => (
         {inline ? <div className={styles.inlineContent}>{children}</div> : children}
     </div>
 );
+
+export const toOptions = <T extends string>(values: T[], labels: Record<T, string>, tooltips?: Record<T, string>): Option<T>[] =>
+    values.map((value) => ({ value, label: labels[value], tooltip: tooltips?.[value] }));
 
 interface OptionRowProps<T> {
     options: Option<T>[];

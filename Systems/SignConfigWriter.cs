@@ -42,6 +42,29 @@ namespace TurkishSignBuilder.Systems
             foreach (var panel in panels)
                 WritePanel(writer, panel);
             writer.ArrayEnd();
+
+            writer.PropertyName("placeName");
+            writer.Write(value.PlaceName);
+            writer.PropertyName("population");
+            writer.Write(value.Population);
+            writer.PropertyName("elevation");
+            writer.Write(value.Elevation);
+            writer.PropertyName("isSettlementEnd");
+            writer.Write(value.IsSettlementEnd);
+            writer.PropertyName("structureFigure");
+            writer.Write(value.StructureFigure.ToString());
+            writer.PropertyName("structureName");
+            writer.Write(value.StructureName);
+            writer.PropertyName("structureLength");
+            writer.Write(value.StructureLength);
+            writer.PropertyName("heightOffset");
+            writer.Write(value.HeightOffset);
+            writer.PropertyName("lateralOffset");
+            writer.Write(value.LateralOffset);
+            writer.PropertyName("angleOffset");
+            writer.Write(value.AngleOffset);
+            writer.PropertyName("footingMode");
+            writer.Write(value.FootingMode.ToString());
             writer.TypeEnd();
         }
 

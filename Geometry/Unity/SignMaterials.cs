@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
@@ -8,6 +9,8 @@ namespace TurkishSignBuilder.Geometry.Unity
     /// <summary>
     /// Opak HDRP malzemeleri. Oyunun derlenmiş HDRP/Lit'inde alfa, çift yüz ve normal map varyantları yoktur; bu yüzden
     /// yalnızca _BaseColor, _BaseColorMap, _Metallic ve _Smoothness kullanılır.
+    /// Emisyon haritasının varyantı da yoktur. Levhalar bunun yerine _AlbedoAffectEmissive ile kendi dokularından parlar;
+    /// bu terim her varyantta hesaplandığı için ek doku, çizim veya anahtar sözcük gerektirmez.
     /// </summary>
     internal sealed class SignMaterials
     {
@@ -20,8 +23,15 @@ namespace TurkishSignBuilder.Geometry.Unity
         private static readonly int s_BaseColorMap = Shader.PropertyToID("_BaseColorMap");
         private static readonly int s_Metallic = Shader.PropertyToID("_Metallic");
         private static readonly int s_Smoothness = Shader.PropertyToID("_Smoothness");
+        private static readonly int s_EmissiveColor = Shader.PropertyToID("_EmissiveColor");
+        private static readonly int s_AlbedoAffectEmissive = Shader.PropertyToID("_AlbedoAffectEmissive");
+        private static readonly int s_EmissiveExposureWeight = Shader.PropertyToID("_EmissiveExposureWeight");
 
         private readonly Shader m_Shader;
+        private readonly List<Material> m_Faces = new List<Material>();
+
+        /// <summary>Levhanın beyaz yerlerinin kendi ışığı (cd/m²).</summary>
+        private float m_Glow;
 
         public Material Steel { get; }
         public Material Concrete { get; }
@@ -81,7 +91,36 @@ namespace TurkishSignBuilder.Geometry.Unity
         {
             var material = Create("Face", Color.white, 0, 0.3f);
             material.SetTexture(s_BaseColorMap, texture);
+            if (material.HasProperty(s_AlbedoAffectEmissive))
+                material.SetFloat(s_AlbedoAffectEmissive, 1);
+            if (material.HasProperty(s_EmissiveExposureWeight))
+                material.SetFloat(s_EmissiveExposureWeight, 1); // Fiziksel birim: gündüz pozlaması ışığı kendiliğinden yok eder.
+            ApplyGlow(material);
+            m_Faces.Add(material);
             return material;
+        }
+
+        public void DestroyFace(Material material)
+        {
+            m_Faces.Remove(material);
+            Object.Destroy(material);
+        }
+
+        /// <summary>Tüm levhaların gece parlaklığı; değer değişmediyse hiçbir şey yapmaz.</summary>
+        public void SetGlow(float glow)
+        {
+            if (m_Glow == glow)
+                return;
+
+            m_Glow = glow;
+            m_Faces.ForEach(ApplyGlow);
+        }
+
+        private void ApplyGlow(Material material)
+        {
+            // Rengin levhanın dokusundan gelmediği bir shader'da düz beyaz parlamaktansa hiç parlamaz.
+            if (material.HasProperty(s_EmissiveColor) && material.HasProperty(s_AlbedoAffectEmissive))
+                material.SetColor(s_EmissiveColor, new Color(m_Glow, m_Glow, m_Glow));
         }
 
         private Material Create(string name, Color color, float metallic, float smoothness)

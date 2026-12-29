@@ -1,7 +1,4 @@
-import classNames from "classnames";
 import { useValue } from "cs2/api";
-import { Button } from "cs2/ui";
-import { useEffect, useState } from "react";
 import {
     canUndo$,
     clearPlacements,
@@ -15,30 +12,9 @@ import {
     undoPlacement,
 } from "bindings";
 import { Strings, useStrings } from "locale";
+import { Action, ConfirmAction } from "./action";
 import styles from "./sign-panel.module.scss";
 import { commitPendingText } from "./text-field";
-
-const CONFIRM_TIMEOUT_MS = 3000;
-
-interface ActionProps {
-    label: string;
-    onSelect: () => void;
-    className?: string;
-    selected?: boolean;
-    disabled?: boolean;
-}
-
-const Action = ({ label, onSelect, className, selected, disabled }: ActionProps) => (
-    <Button
-        variant="flat"
-        className={classNames(styles.option, className, selected && styles.selected, disabled && styles.disabled)}
-        selected={selected}
-        disabled={disabled}
-        onSelect={onSelect}
-    >
-        {label}
-    </Button>
-);
 
 const getHint = (strings: Strings, mode: ToolMode, hasSelection: boolean) => {
     switch (mode) {
@@ -75,32 +51,6 @@ const SelectionBar = ({ moving }: { moving: boolean }) => {
     );
 };
 
-/** Tabelalar kayda yazıldığı için hepsini silmek ikinci bir tıklama ister. */
-const ClearAction = ({ count }: { count: number }) => {
-    const strings = useStrings();
-    const [confirming, setConfirming] = useState(false);
-
-    useEffect(() => {
-        if (!confirming) return;
-        const timer = window.setTimeout(() => setConfirming(false), CONFIRM_TIMEOUT_MS);
-        return () => window.clearTimeout(timer);
-    }, [confirming]);
-
-    const select = () => {
-        if (confirming) clearPlacements();
-        setConfirming(!confirming);
-    };
-
-    return (
-        <Action
-            label={confirming ? strings.confirmClear : strings.clearAll}
-            selected={confirming}
-            disabled={count === 0}
-            onSelect={select}
-        />
-    );
-};
-
 /** Panelin altında, kayan bölümün dışında duran araç çubuğu. */
 export const PlacementBar = () => {
     const strings = useStrings();
@@ -132,7 +82,7 @@ export const PlacementBar = () => {
                     onSelect={toggle("Edit")}
                 />
                 <Action label={strings.undo} disabled={!canUndo} onSelect={undoPlacement} />
-                <ClearAction count={count} />
+                <ConfirmAction label={strings.clearAll} disabled={count === 0} onConfirm={clearPlacements} />
             </div>
             <div className={styles.placementStatus}>
                 <div className={styles.hint}>{getHint(strings, mode, hasSelection)}</div>

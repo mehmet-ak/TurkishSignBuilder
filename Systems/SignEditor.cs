@@ -22,6 +22,7 @@ namespace TurkishSignBuilder.Systems
         private const int PreviewMaxHeight = 360;
 
         private readonly ILog m_Log;
+        private readonly PresetStore m_Presets;
         private readonly ValueBinding<bool> m_PanelVisible;
         private readonly ValueBinding<SignConfig> m_Config;
         private readonly ValueBinding<int> m_ActivePanel;
@@ -32,9 +33,10 @@ namespace TurkishSignBuilder.Systems
         private readonly ValueBinding<bool> m_CanUndo;
         private readonly ValueBinding<bool> m_HasSelection;
         private readonly ValueBinding<string> m_Language;
+        private readonly ValueBinding<string[]> m_UserPresets;
 
-        /// <summary>m_PreviewImage'ın ait olduğu config; panel kapalıyken çizim ertelendiği için geride kalabilir.</summary>
-        private SignConfig m_PreviewConfig;
+        /// <summary>m_PreviewImage'ın ait olduğu görünüm; panel kapalıyken çizim ertelendiği için geride kalabilir.</summary>
+        private SignConfig m_PreviewKey;
 
         /// <summary>Oyuna kaydedilecek tüm binding ve trigger'lar.</summary>
         public IReadOnlyList<IBinding> Bindings { get; }
@@ -49,9 +51,11 @@ namespace TurkishSignBuilder.Systems
         public event Action ClearRequested;
         public event Action<SignLanguage> LanguageRequested;
 
-        public SignEditor(ILog log)
+        /// <param name="presetPath">Kullanıcı şablonlarının dosyası; henüz bulunmayabilir.</param>
+        public SignEditor(ILog log, string presetPath)
         {
             m_Log = log;
+            m_Presets = new PresetStore(log, presetPath);
             m_PanelVisible = new ValueBinding<bool>(Group, "panelVisible", false);
             m_Config = new ValueBinding<SignConfig>(Group, "config", SignConfig.CreateDefault(), new SignConfigWriter());
             m_ActivePanel = new ValueBinding<int>(Group, "activePanel", 0);
@@ -62,6 +66,7 @@ namespace TurkishSignBuilder.Systems
             m_CanUndo = new ValueBinding<bool>(Group, "canUndo", false);
             m_HasSelection = new ValueBinding<bool>(Group, "hasSelection", false);
             m_Language = new ValueBinding<string>(Group, "language", nameof(SignLanguage.English));
+            m_UserPresets = new ValueBinding<string[]>(Group, "userPresets", m_Presets.Names, new ArrayWriter<string>(new StringWriter()));
 
             Bindings = new IBinding[]
             {
@@ -75,6 +80,7 @@ namespace TurkishSignBuilder.Systems
                 m_CanUndo,
                 m_HasSelection,
                 m_Language,
+                m_UserPresets,
 
                 new TriggerBinding<bool>(Group, "setPanelVisible", SetPanelVisible),
                 new TriggerBinding<string>(Group, "setCarrier", v => SetEnum<CarrierType>(v, (c, e) => c.Carrier = e)),
@@ -93,6 +99,14 @@ namespace TurkishSignBuilder.Systems
                 new TriggerBinding<string[]>(Group, "setSubPanelDestinations",
                     v => Change(c => c.SubPanelDestinations = SignConfig.NormalizeDestinations(v, SignConfig.MaxSubPanelDestinations)),
                     new ArrayReader<string>()),
+
+                new TriggerBinding<string>(Group, "setPlaceName", v => Change(c => c.PlaceName = SignConfig.NormalizeName(v))),
+                new TriggerBinding<string>(Group, "setPopulation", v => Change(c => c.Population = SignConfig.NormalizePopulation(v))),
+                new TriggerBinding<string>(Group, "setElevation", v => Change(c => c.Elevation = SignConfig.NormalizeMetres(v))),
+                new TriggerBinding<bool>(Group, "setSettlementEnd", v => Change(c => c.IsSettlementEnd = v)),
+                new TriggerBinding<string>(Group, "setStructureFigure", v => SetEnum<StructureFigure>(v, (c, e) => c.StructureFigure = e)),
+                new TriggerBinding<string>(Group, "setStructureName", v => Change(c => c.StructureName = SignConfig.NormalizeName(v))),
+                new TriggerBinding<string>(Group, "setStructureLength", v => Change(c => c.StructureLength = SignConfig.NormalizeMetres(v))),
 
                 // Bölme trigger'ları sırayı açıkça alır: gecikmeli gönderilen yazı, o sırada seçili olana değil ait olduğu
                 // bölmeye işlenir. Nesne dizisi okumak gerekmediği için özel okuyucu ya da JSON ayrıştırma da gerekmez.
@@ -119,6 +133,17 @@ namespace TurkishSignBuilder.Systems
                 new TriggerBinding<int, int, string[]>(Group, "setBlockDestinations",
                     (i, b, v) => Change(c => c.EditBlock(i, b, x => x.Destinations = SignConfig.NormalizeDestinations(v))),
                     null, null, new ArrayReader<string>()),
+
+                // Adımlar toplam değil fark olarak gelir; hızlı tıklamalarda arayüzün eski değeri kullanılıp adım yutulmaz.
+                new TriggerBinding<int, int, int>(Group, "nudge", (height, lateral, angle) =>
+                    Change(c => c.SetOffsets(c.HeightOffset + height, c.LateralOffset + lateral, c.AngleOffset + angle))),
+                new TriggerBinding<string>(Group, "setFootingMode", v => SetEnum<FootingMode>(v, (c, e) => c.FootingMode = e)),
+                new TriggerBinding(Group, "resetOffsets", () => Change(c => c.SetOffsets(0, 0, 0))),
+
+                new TriggerBinding<string>(Group, "loadBuiltInPreset", LoadBuiltInPreset),
+                new TriggerBinding<string>(Group, "loadPreset", LoadPreset),
+                new TriggerBinding<string>(Group, "savePreset", SavePreset),
+                new TriggerBinding<string>(Group, "deletePreset", DeletePreset),
 
                 new TriggerBinding<string>(Group, "setToolMode", RequestToolMode),
                 new TriggerBinding<string>(Group, "selectionAction", RequestSelectionAction),
@@ -156,7 +181,7 @@ namespace TurkishSignBuilder.Systems
             SelectPanel(0);
             SetPlacementState(SignToolMode.None, 0, false, false);
             m_PreviewImage.Update(string.Empty);
-            m_PreviewConfig = null;
+            m_PreviewKey = null;
             m_Log.Info($"{Mod.LogPrefix} Editor reset: {CurrentConfig}");
         }
 
@@ -168,6 +193,41 @@ namespace TurkishSignBuilder.Systems
             m_Log.Info($"{Mod.LogPrefix} Config loaded from a sign: {config}");
             UpdatePreview();
             SetPanelVisible(true);
+        }
+
+        private void LoadBuiltInPreset(string name)
+        {
+            if (TryParseEnum(name, out BuiltInPreset preset))
+                LoadDesign(SignPresets.Create(preset), name);
+        }
+
+        private void LoadPreset(string name)
+        {
+            var design = m_Presets.Find(name);
+            if (design != null)
+                LoadDesign(design, name);
+            else
+                m_Log.Warn($"{Mod.LogPrefix} Ignored unknown preset: \"{name}\"");
+        }
+
+        /// <summary>Tasarımı panele alır; ince yerleşim olduğu gibi kalır, seçili tabela yerinden oynamaz.</summary>
+        private void LoadDesign(SignConfig design, string name)
+        {
+            m_Log.Info($"{Mod.LogPrefix} Preset loaded: \"{name}\"");
+            SetConfig(design.WithPlacementOf(m_Config.value));
+            SelectPanel(0);
+        }
+
+        private void SavePreset(string name)
+        {
+            if (m_Presets.Save(name, m_Config.value))
+                m_UserPresets.Update(m_Presets.Names);
+        }
+
+        private void DeletePreset(string name)
+        {
+            if (m_Presets.Delete(name))
+                m_UserPresets.Update(m_Presets.Names);
         }
 
         private void RequestToolMode(string name)
@@ -280,7 +340,11 @@ namespace TurkishSignBuilder.Systems
             var next = m_Config.value.Clone();
             mutate(next);
             next.SyncSinglePanel();
+            SetConfig(next);
+        }
 
+        private void SetConfig(SignConfig next)
+        {
             if (next.Equals(m_Config.value))
                 return;
 
@@ -292,11 +356,12 @@ namespace TurkishSignBuilder.Systems
         private void UpdatePreview()
         {
             var config = m_Config.value;
-            if (!m_PanelVisible.value || config.Equals(m_PreviewConfig))
+            var key = config.CreateFaceKey();
+            if (!m_PanelVisible.value || key.Equals(m_PreviewKey))
                 return;
 
             // Hata veren config her panel açılışında yeniden denenmesin diye sonuçtan bağımsız işaretlenir.
-            m_PreviewConfig = config;
+            m_PreviewKey = key;
             try
             {
                 var watch = Stopwatch.StartNew();

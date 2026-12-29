@@ -3,14 +3,43 @@
   width: 440rem;
 }
 
+// Türkçe ad, yanındaki düğmelerle birlikte tek satıra sığsın diye başlık oyununkinden küçüktür.
 .title {
   flex: 1;
+  font-size: 14rem;
+  white-space: nowrap;
 }
 
 // Panel başlığında, kapatma düğmesinin solunda.
 .language-switch {
   display: flex;
   flex-direction: row;
+}
+
+.header-button {
+  display: flex;
+  margin-right: 8rem;
+}
+
+.presets-button {
+  display: flex;
+  align-items: center;
+  height: 22rem;
+  padding: 0 8rem;
+  font-size: 12rem;
+  white-space: nowrap;
+  color: white;
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 4rem;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+  }
+
+  &.selected {
+    color: #141b22;
+    background-color: var(--accentColorNormal);
+  }
 }
 
 .language {
@@ -55,9 +84,161 @@
   max-height: 426rem;
 }
 
-// Seçim şeridinin yüksekliği buradan alınır; panel uzayıp ekranın altına taşmaz.
-.content .short-body {
-  max-height: 384rem;
+// İnce ayar ve seçim şeridinin yüksekliği buradan alınır; panel uzayıp ekranın altına taşmaz.
+.content .placing-body {
+  max-height: 306rem;
+}
+
+.content .selection-body {
+  max-height: 264rem;
+}
+
+// Yalnızca yerleştirirken veya bir tabela seçiliyken görünür.
+.fine-tuning {
+  margin-top: 10rem;
+  padding-top: 8rem;
+  border-top: 1rem solid rgba(255, 255, 255, 0.15);
+
+  .option {
+    height: 24rem;
+    font-size: 12rem;
+    white-space: nowrap;
+  }
+
+  .label {
+    margin-bottom: 2rem;
+    font-size: 12rem;
+  }
+}
+
+.fine-tuning-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 4rem;
+
+  .title {
+    font-size: 13rem;
+    color: white;
+  }
+
+  .options {
+    flex: 0 0 auto;
+  }
+
+  .option {
+    flex: 0 0 auto;
+    padding: 0 8rem;
+  }
+}
+
+.reset-offsets {
+  display: flex;
+  margin-left: 8rem;
+}
+
+.steppers {
+  display: flex;
+  flex-direction: row;
+}
+
+.stepper {
+  flex: 1;
+  min-width: 0;
+  margin-right: 10rem;
+
+  &:last-child {
+    margin-right: 0;
+  }
+
+  .options {
+    align-items: center;
+  }
+
+  .option {
+    flex: 0 0 30rem;
+    margin-right: 0;
+    font-size: 16rem;
+  }
+}
+
+.fine-tuning .footing {
+  margin-top: 6rem;
+  margin-bottom: 0;
+
+  .label {
+    width: 50rem;
+    margin-bottom: 0;
+  }
+
+  .option {
+    flex: 1;
+  }
+}
+
+.stepper-value {
+  flex: 1;
+  font-size: 13rem;
+  text-align: center;
+  white-space: nowrap;
+  color: white;
+}
+
+.preset-notice {
+  margin-bottom: 8rem;
+  padding: 4rem 8rem;
+  font-size: 12rem;
+  color: white;
+  background-color: rgba(255, 115, 13, 0.25);
+  border-radius: 4rem;
+}
+
+// Hazır tasarımlar iki sütundur; genişlik, aradaki boşluk düşülerek verilir.
+.preset-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+
+  .option {
+    flex: 0 0 49%;
+    margin-right: 0;
+    margin-bottom: 4rem;
+  }
+}
+
+.preset-row {
+  display: flex;
+  flex-direction: row;
+  margin-bottom: 4rem;
+
+  .preset-name {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 0 10rem;
+  }
+
+  .preset-action {
+    flex: 0 0 96rem;
+    font-size: 12rem;
+    white-space: nowrap;
+  }
+
+  .input {
+    flex: 1;
+    min-width: 0;
+    margin-right: 4rem;
+  }
+}
+
+// Uzun ad satırı büyütmez; sonu üç nokta olur.
+.preset-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .placement-bar {
@@ -309,6 +490,10 @@
 .urban-white {
   background-color: #f5f5f5;
   border-color: black;
+}
+
+.tourist-brown {
+  background-color: #7a4f1f;
 }
 
 .input {

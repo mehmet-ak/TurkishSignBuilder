@@ -22,6 +22,7 @@ const boxThemeOptions = (strings: Strings): Option<BoxTheme>[] => [
     { value: "HighwayGreen", label: strings.boxThemes.HighwayGreen, swatchClass: styles.highwayGreen },
     { value: "StateRoadBlue", label: strings.boxThemes.StateRoadBlue, swatchClass: styles.stateRoadBlue },
     { value: "UrbanWhite", label: strings.boxThemes.UrbanWhite, swatchClass: styles.urbanWhite },
+    { value: "TouristBrown", label: strings.boxThemes.TouristBrown, swatchClass: styles.touristBrown },
 ];
 
 /** Seçili bölmenin alt alta içerik blokları. */

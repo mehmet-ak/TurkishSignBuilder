@@ -8,27 +8,34 @@ Turkish Sign Builder is a mod for Cities: Skylines II. It lets you design road s
 
 ## Features
 
-- **Three sign types:** Lane Overhead (1-4 independent panels side by side), Exit Diverge and Distance (km).
-- **Four supports:** Full Gantry, Cantilever, Twin Post and Single Post. Gantries adapt to the width of the road.
-- **Three road classes:** Motorway Green, State Road Blue and Urban White, which can also be combined as boxes on one sign.
+- **Five sign types:** Lane Overhead (1-4 independent panels side by side), Exit Diverge, Distance (km), Town Entry / Exit (KGM B-9 and B-10, with optional population and elevation) and Tunnel / Bridge / Viaduct name signs with an optional length panel.
+- **Six supports:** Full Gantry, L-Cantilever, T-Cantilever for medians, Twin Post, Single Post and a Bridge Mount without poles. Gantries adapt to the width of the road.
+- **Four road classes:** Motorway Green, State Road Blue, Urban White and Tourist Brown (`#7A4F1F`), which can also be combined as boxes on one sign.
 - **Route badges, exit plates, arrows and 17 pictograms,** for example `[airport]`, `[hospital]` or `[bus_station]`. All Turkish characters are supported.
+- **Readable at night:** sign faces behave like reflective material. Choose Off, Low or High under Night Brightness in Options.
+- **Bridges and viaducts:** on elevated roads the posts stand on the deck, inside the parapets. The concrete base can be short, reach down to the ground or be chosen automatically.
+- **Fine-tuning:** adjust height, sideways position and angle in small steps, before or after placing.
+- **Presets:** five ready-made KGM designs, plus your own designs saved by name and available in every city.
 - **Live preview** while you type, on the panel and at the cursor.
 - **Edit at any time:** select a placed sign to change, move, copy or delete it.
+- **Light on memory:** identical signs share their textures and meshes.
 - **English and Turkish interface.** Switch with TR | EN in the panel header or in Options.
 
 ## How to Use
 
 1. Open the panel with the sign button at the top left of the screen.
-2. Choose a support and a template, then fill in the sign.
+2. Choose a support and a template, or start from **Presets**, then fill in the sign.
 3. Press **Place** and click a road. The sign aligns itself with the road; on open terrain it stands freely.
-4. Press **R** to turn the sign. Right click or Esc goes back one step.
+4. Press **R** to turn the sign and use **Fine-Tuning** to adjust its position. Right click or Esc goes back one step.
+5. Press **Select / Edit** and click a sign to change it later.
 
 ## Save-Safe
 
-Signs are stored separately from the city's own objects, and roads and buildings are never modified.
+Signs are stored separately from the city's own objects, and roads and buildings are never modified. Your presets are kept in a file of their own (`ModsData/TurkishSignBuilder/presets.json`), not in the city.
 
 | Situation | Result |
 | --- | --- |
+| You load a city saved with an older version of the mod | All signs are kept. Signs on bridges stay where they were until you edit them. |
 | You load a city without the mod | The city loads normally, just without the signs. |
 | You do **not** save while the mod is missing | All signs return when you reinstall it. |
 | You **do** save without the mod | The signs are permanently removed from that save. |
@@ -38,8 +45,8 @@ Signs are stored separately from the city's own objects, and roads and buildings
 Everything on a sign is described by one data model, `SignConfig` in `Domain/`. The rest of the mod turns it into pictures, meshes and save data.
 
 - **2D engine (`Rendering/`):** plain C# with no Unity dependency. It reads the TrueType fonts and SVG pictograms, lays out the sign and draws it to a bitmap, so signs can be rendered and checked without starting the game.
-- **Procedural 3D (`Geometry/`):** supports and plates are generated in code; there are no pre-made models. The geometry is plain C# as well, and only `Geometry/Unity/` creates Unity meshes, materials and textures.
-- **Isolated saving (`Systems/SignSaveSystem.cs`):** all signs live in the system's own versioned data block. No components are added to the game's entities, so the game can skip the block when the mod is missing. A damaged sign is skipped on its own instead of breaking the save.
+- **Procedural 3D (`Geometry/`):** supports and plates are generated in code; there are no pre-made models. Identical signs share their meshes and textures, which are freed when the last sign using them is gone. The geometry is plain C# as well, and only `Geometry/Unity/` creates Unity meshes, materials and textures.
+- **Isolated saving (`Systems/SignSaveSystem.cs`):** all signs live in the system's own versioned data block. The current format is version 4, and versions 1-3 can still be read. No components are added to the game's entities, so the game can skip the block when the mod is missing. A damaged sign is skipped on its own instead of breaking the save.
 - **Interface (`UI/`):** a React and TypeScript panel that talks to the C# side through the game's UI bindings.
 
 Code comments and [CLAUDE.md](CLAUDE.md), the detailed development notes, are in Turkish.
@@ -83,9 +90,9 @@ foreach ($tool in "SignPreview", "GeometryCheck", "SaveCheck", "BindingCheck", "
 | Tool | What it does |
 | --- | --- |
 | `SignPreview` | Draws sample signs to PNG files. `--aliases` checks that the English and Turkish pictogram names give the same picture. |
-| `GeometryCheck` | Checks supports, plates, alignment with the road and click detection. `--render <folder>` also draws the models. |
-| `SaveCheck` | Checks the save format, including damaged and unknown data. |
-| `BindingCheck` | Checks the UI bindings, the references to the game's assemblies and language switching. |
+| `GeometryCheck` | Checks supports, plates, alignment with the road, elevated roads, bases, fine-tuning and click detection. `--render <folder>` also draws the models. |
+| `SaveCheck` | Checks the save format, including damaged and unknown data, saves from every earlier format, and the sharing of textures and meshes in a city with 500 signs. |
+| `BindingCheck` | Checks the UI bindings, the references to the game's assemblies, presets, settings and language switching. |
 | `MonoCheck` | Runs the other tools on the game's own Mono runtime. `SaveCheck` and `BindingCheck` need it. |
 
 ```powershell
@@ -115,8 +122,10 @@ This is an unofficial fan project and is not affiliated with KGM. The signs are 
 
 ## Türkçe
 
-KGM standartlarında 3D yol tabelaları tasarlayıp Cities: Skylines II şehrinize yerleştirin: tam portal, L-konsol, çift ve tek direk. Modu [Paradox Mods](https://mods.paradoxplaza.com/mods/174679/Windows) üzerinden indirebilirsiniz.
+KGM standartlarında 3D yol tabelaları tasarlayıp Cities: Skylines II şehrinize yerleştirin: tam portal, L ve T konsol, çift ve tek direk, köprü montajı. Modu [Paradox Mods](https://mods.paradoxplaza.com/mods/174679/Windows) üzerinden indirebilirsiniz.
 
+- Şerit, çıkış, mesafe, yerleşim giriş/çıkış (B-9/B-10) ve tünel/köprü/viyadük levhaları; otoyol, devlet yolu, şehir içi ve turistik renkler.
+- Gece okunabilen levhalar (Kapalı, Düşük, Yüksek), viyadük tabliyesine oturan ayaklar, ince ayar, hazır ve kendi kaydettiğiniz şablonlar.
 - Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir.
 - Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
 - Kaynak kod MIT lisanslıdır. Mod, yapay zekâ kodlama asistanı (Claude) yardımıyla geliştirilmiştir.

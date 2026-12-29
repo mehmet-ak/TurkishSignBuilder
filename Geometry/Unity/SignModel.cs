@@ -21,6 +21,9 @@ namespace TurkishSignBuilder.Geometry.Unity
         private readonly Mesh m_Mesh;
         private readonly Mesh m_Frame;
 
+        /// <summary>Köprü montajında pabuç yoktur; boş bölüm çizilmez.</summary>
+        private readonly bool m_HasConcrete;
+
         public SignAppearance Appearance { get; }
         public SignStructure Structure { get; }
         public IReadOnlyList<Box3> HitBoxes { get; }
@@ -30,8 +33,18 @@ namespace TurkishSignBuilder.Geometry.Unity
             Structure = structure;
             var data = new SignModelData(appearance.Face, structure);
             HitBoxes = data.HitBoxes;
+            m_HasConcrete = data.Mesh.Submeshes[SignModelData.ConcreteSubmesh].Count > 0;
             m_Mesh = CreateMesh(data.Mesh);
-            m_Frame = CreateMesh(data.CreateHighlightFrame());
+            try
+            {
+                m_Frame = CreateMesh(data.CreateHighlightFrame());
+            }
+            catch
+            {
+                Object.Destroy(m_Mesh); // Yarım kalan modeli başka kimse bırakamaz.
+                throw;
+            }
+
             Appearance = appearance;
             appearance.Acquire();
         }
@@ -61,7 +74,8 @@ namespace TurkishSignBuilder.Geometry.Unity
             // Vurguda yalnızca taşıyıcı boyanır; düzenlenen levhanın renkleri gerçekte olduğu gibi görünür.
             var tint = materials.GetTint(look);
             DrawSubmesh(SignModelData.SteelSubmesh, materials.Steel, tint);
-            DrawSubmesh(SignModelData.ConcreteSubmesh, materials.Concrete, tint);
+            if (m_HasConcrete)
+                DrawSubmesh(SignModelData.ConcreteSubmesh, materials.Concrete, tint);
             for (var i = 0; i < Appearance.FaceMaterials.Count; i++)
                 DrawSubmesh(SignModelData.FirstPlateSubmesh + i, Appearance.FaceMaterials[i], look == SignLook.Ghost ? tint : null);
 

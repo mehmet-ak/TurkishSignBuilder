@@ -23,6 +23,28 @@ namespace TurkishSignBuilder.Geometry
         public float Right => Center + Width / 2;
     }
 
+    /// <summary>Yol yüzeyinin, yol ekseni eğrisine göre kotları (metre) ve köprü tabliyesi olup olmadığı.</summary>
+    internal readonly struct RoadSurface
+    {
+        /// <summary>Ölçülmemiş yol; şeritler eğrinin 20 cm altında varsayılır, kaide yüzeyin üstünde asılı kalmaz.</summary>
+        public static readonly RoadSurface Unknown = new RoadSurface(false, -0.2f, -0.2f, -0.2f);
+
+        public readonly bool IsElevated;
+
+        /// <summary>En dıştaki şeritlerin (varsa kaldırımın) ve ortadaki taşıt yolunun kotu.</summary>
+        public readonly float Left, Right, Lanes;
+
+        public RoadSurface(bool isElevated, float left, float right, float lanes)
+        {
+            IsElevated = isElevated;
+            Left = left;
+            Right = right;
+            Lanes = lanes;
+        }
+
+        public RoadSurface Mirrored() => new RoadSurface(IsElevated, Right, Left, Lanes);
+    }
+
     /// <summary>
     /// Yolun, gidiş yönüne bakan sürücünün gördüğü enine kesiti. X sağa doğrudur ve yol ekseninde 0'dır.
     /// Tabela her zaman Forward şeritlere göre yerleştirilir.
@@ -36,9 +58,11 @@ namespace TurkishSignBuilder.Geometry
         public float LeftEdge { get; }
         public float RightEdge { get; }
         public IReadOnlyList<RoadLane> Lanes { get; }
+        public RoadSurface Surface { get; }
 
-        public RoadProfile(float leftEdge, float rightEdge, IEnumerable<RoadLane> lanes)
+        public RoadProfile(float leftEdge, float rightEdge, IEnumerable<RoadLane> lanes, RoadSurface? surface = null)
         {
+            Surface = surface ?? RoadSurface.Unknown;
             LeftEdge = leftEdge;
             RightEdge = rightEdge;
             Lanes = lanes.OrderBy(l => l.Center).ToList();
@@ -59,7 +83,23 @@ namespace TurkishSignBuilder.Geometry
         /// <summary>Aynı yolun karşı yönden görünüşü.</summary>
         public RoadProfile Reverse()
         {
-            return new RoadProfile(-RightEdge, -LeftEdge, Lanes.Select(l => new RoadLane(-l.Center, l.Width, !l.Forward)));
+            return new RoadProfile(-RightEdge, -LeftEdge, Lanes.Select(l => new RoadLane(-l.Center, l.Width, !l.Forward)), Surface.Mirrored());
+        }
+
+        /// <summary>Şerit yönleri korunarak sağı soluna çevrilmiş kesit.</summary>
+        public RoadProfile Mirrored()
+        {
+            return new RoadProfile(-RightEdge, -LeftEdge, Lanes.Select(l => new RoadLane(-l.Center, l.Width, l.Forward)), Surface.Mirrored());
+        }
+
+        public RoadProfile WithSurface(RoadSurface surface) => new RoadProfile(LeftEdge, RightEdge, Lanes, surface);
+
+        /// <summary>Kesitin verilen noktasındaki yüzeyin eğriye göre kotu.</summary>
+        public float GetSurfaceAt(float x)
+        {
+            if (Lanes.Count == 0 || x < Lanes[0].Left)
+                return Surface.Left;
+            return x > Lanes[Lanes.Count - 1].Right ? Surface.Right : Surface.Lanes;
         }
 
         /// <summary>

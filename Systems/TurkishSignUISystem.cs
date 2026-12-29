@@ -1,3 +1,5 @@
+using System.IO;
+using Colossal.PSI.Environment;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.UI;
@@ -24,7 +26,7 @@ namespace TurkishSignBuilder.Systems
         {
             // base.OnCreate() sistemi oyunun yükleme olaylarına kaydeder. Binding'ler ondan sonra oluşturulup hata
             // verirse yarım kalan sistem kayıtlı kalır ve kayıt yüklemesini LOADING ekranında kilitler.
-            m_Editor = new SignEditor(Mod.log);
+            m_Editor = new SignEditor(Mod.log, Path.Combine(EnvPath.kUserDataPath, "ModsData", nameof(TurkishSignBuilder), "presets.json"));
             m_ToolSystem = World.GetOrCreateSystemManaged<TurkishSignToolSystem>();
             m_RenderSystem = World.GetOrCreateSystemManaged<SignRenderSystem>();
             m_Editor.ToolModeRequested += m_ToolSystem.SetMode;

@@ -18,6 +18,8 @@ interface TextFieldProps {
     value: string;
     onCommit: (value: string) => void;
     maxLength?: number;
+    /** Her tuşta gönderilir; yalnızca arayüzün kendi durumunu besleyen alanlar içindir. */
+    immediate?: boolean;
     /** Verilirse çok satırlı giriş olur. */
     rows?: number;
 }
@@ -26,7 +28,7 @@ interface TextFieldProps {
  * Odaktayken yerel taslağı, değilken C# tarafındaki değeri gösterir.
  * Taslak her tuşta değil, yazma durunca, odaktan çıkınca veya panel kapanınca gönderilir.
  */
-export const TextField = ({ value, onCommit, maxLength, rows }: TextFieldProps) => {
+export const TextField = ({ value, onCommit, maxLength, immediate, rows }: TextFieldProps) => {
     const [draft, setDraft] = useState<string | null>(null);
     const pending = useRef<string | null>(null);
     const timer = useRef<number>();
@@ -49,6 +51,11 @@ export const TextField = ({ value, onCommit, maxLength, rows }: TextFieldProps) 
         const text = e.target.value ?? "";
         setDraft(text);
         pending.current = text;
+        if (immediate) {
+            flush();
+            return;
+        }
+
         pendingFlushes.add(flush);
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(flush, COMMIT_DELAY_MS);
