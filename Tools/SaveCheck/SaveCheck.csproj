@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--Yalnızca Tools/MonoCheck ile, yani oyunun kendi Mono'sunda çalışır; Colossal DLL'leri .NET Framework'te yüklenemez.-->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net48</TargetFramework>
+		<LangVersion>9.0</LangVersion>
+		<RootNamespace>TurkishSignBuilder.Tools</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="..\..\Domain\*.cs" Link="Domain\%(Filename)%(Extension)" />
+		<Compile Include="..\..\Rendering\*.cs" Link="Rendering\%(Filename)%(Extension)" />
+		<Compile Include="..\..\Geometry\*.cs" Link="Geometry\%(Filename)%(Extension)" />
+		<Compile Include="..\..\Systems\SignSaveFormat.cs;..\..\Systems\SignSaveBlock.cs" Link="Systems\%(Filename)%(Extension)" />
+		<EmbeddedResource Include="..\..\Resources\Fonts\*.ttf;..\..\Resources\Icons\*.svg" LogicalName="%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Reference Include="Colossal.Core" HintPath="$(CSII_MANAGEDPATH)\Colossal.Core.dll" Private="false" />
+		<Reference Include="Colossal.Mathematics" HintPath="$(CSII_MANAGEDPATH)\Colossal.Mathematics.dll" Private="false" />
+		<Reference Include="Unity.Collections" HintPath="$(CSII_MANAGEDPATH)\Unity.Collections.dll" Private="false" />
+		<Reference Include="Unity.Entities" HintPath="$(CSII_MANAGEDPATH)\Unity.Entities.dll" Private="false" />
+		<Reference Include="Unity.Mathematics" HintPath="$(CSII_MANAGEDPATH)\Unity.Mathematics.dll" Private="false" />
+		<Reference Include="UnityEngine.CoreModule" HintPath="$(CSII_MANAGEDPATH)\UnityEngine.CoreModule.dll" Private="false" />
+		<Reference Include="netstandard" HintPath="$(CSII_MANAGEDPATH)\netstandard.dll" Private="false" />
+	</ItemGroup>
+
+</Project>

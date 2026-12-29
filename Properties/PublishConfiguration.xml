@@ -1,0 +1,52 @@
+﻿<Publish>
+	<!--İlk yayından sonra Paradox Mods'un verdiği numara buraya yazılır; NewVersion ve Update profilleri onsuz çalışmaz.-->
+	<ModId Value="" />
+	<DisplayName Value="Turkish Sign Builder" />
+	<ShortDescription Value="Design and place 3D road signs to the Turkish highway (KGM) standard: gantries, cantilevers and roadside signs. English and Turkish interface." />
+	<!--Satır başı boşlukları olduğu gibi gönderildiğinden metin girintisiz yazılır. Sınırlı markdown desteklenir.-->
+	<LongDescription>
+Turkish Sign Builder lets you design road signs in the style of the Turkish General Directorate of Highways (KGM) and place them in your city as full 3D objects. You write the text, and the sign, its support and its proportions are generated for you.
+
+## Features
+- **Three sign types:** Lane Overhead (1-4 independent panels side by side), Exit Diverge and Distance (km).
+- **Four supports:** Full Gantry, Cantilever, Twin Post and Single Post. Gantries adapt to the width of the road.
+- **Three road classes:** Motorway Green, State Road Blue and Urban White, which can also be combined as boxes on one sign.
+- **Route badges, exit plates, arrows and 17 pictograms,** for example [airport], [hospital] or [bus_station]. All Turkish characters are supported.
+- **Live preview** while you type, on the panel and at the cursor.
+- **Edit at any time:** select a placed sign to change, move, copy or delete it.
+- **English and Turkish interface.** Switch with TR | EN in the panel header or in Options.
+
+## How to use
+1. Open the panel with the sign button at the top left of the screen.
+2. Choose a support and a template, then fill in the sign.
+3. Press **Place** and click a road. The sign aligns itself with the road; on open terrain it stands freely.
+4. Press **R** to turn the sign. Right click or Esc goes back one step.
+
+## Save-Safe
+- Signs are stored separately from the city's own objects, and roads and buildings are never modified.
+- If you remove the mod, your city still loads normally, just without the signs.
+- If you do **not** save while the mod is missing, all signs return when you reinstall it.
+- If you **do** save without the mod, the signs are permanently removed from that save.
+
+## Türkçe
+KGM standartlarında 3D yol tabelaları tasarlayıp şehrinize yerleştirin: tam portal, L-konsol, çift ve tek direk. Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir. Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
+
+This is an unofficial fan project and is not affiliated with KGM.
+	</LongDescription>
+	<Thumbnail Value="Properties/Thumbnail.png" />
+	<!--Oyun içi görüntüler; yazıldıkları sırayla gönderilir.-->
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.14.40.30.png" />
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.51.92.png" />
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.26.80.png" />
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.05.97.png" />
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.16.29.23.png" />
+	<Tag Value="Code Mod" />
+	<!--Yapay zekâ beyanı, en fazla 1000 karakter. AiTag bilerek yazılmadı: geçerli adları yalnızca Paradox sunucusu verir, bilinmeyen ad yayını durdurur.-->
+	<Disclosure Value="This mod was developed with the help of an AI coding assistant (Claude), which was used for the code, the interface texts, this description and the thumbnail layout. The screenshots are taken in the game, and the mod was tested in the game by the author." />
+	<ForumLink Value="" />
+	<!--UI/mod.json içindeki sürümle aynı tutulur.-->
+	<ModVersion Value="1.0.0" />
+	<GameVersion Value="1.7.*" />
+	<!--Yalnızca NewVersion ve Update ile gönderilir.-->
+	<ChangeLog Value="Initial release." />
+</Publish>

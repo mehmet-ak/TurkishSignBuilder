@@ -1,0 +1,24 @@
+# Derleme çıktıları
+bin/
+obj/
+
+# npm paketleri (npm ci ile geri gelir)
+node_modules/
+
+# Test araçlarının ürettiği görseller
+Tools/*/output/
+
+# Unity ILPP geçici dosyaları
+/Library/
+
+# IDE ve kişisel ayarlar
+.vs/
+.idea/
+*.user
+*.suo
+
+# Günlükler
+*.log
+
+# Yayın görüntüleri (büyük; yalnızca diskte, yayın aracı buradan okur)
+Properties/Screenshots/

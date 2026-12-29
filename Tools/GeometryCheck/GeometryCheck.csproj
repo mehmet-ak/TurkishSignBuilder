@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--SignPreview gibi net48: aynı exe hem masaüstünde hem Tools/MonoCheck ile oyunun Mono'sunda çalışır.-->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net48</TargetFramework>
+		<LangVersion>9.0</LangVersion>
+		<RootNamespace>TurkishSignBuilder.Tools</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="..\..\Domain\*.cs" Link="Domain\%(Filename)%(Extension)" />
+		<Compile Include="..\..\Rendering\*.cs" Link="Rendering\%(Filename)%(Extension)" />
+		<Compile Include="..\..\Geometry\*.cs" Link="Geometry\%(Filename)%(Extension)" />
+		<EmbeddedResource Include="..\..\Resources\Fonts\*.ttf;..\..\Resources\Icons\*.svg" LogicalName="%(Filename)%(Extension)" />
+	</ItemGroup>
+
+</Project>

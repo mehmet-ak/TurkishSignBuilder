@@ -1,0 +1,98 @@
+import type { Strings } from "./tr";
+
+export const en: Strings = {
+    title: "Turkish Sign Builder",
+    languageTooltip: "Interface language",
+
+    carrier: "Support:",
+    carriers: {
+        FullGantry: "Full Gantry",
+        CantileverL: "Cantilever",
+        TwinPost: "Twin Post",
+        SinglePost: "Single Post",
+    },
+    template: "Template:",
+    templates: {
+        LaneOverhead: "Lane Overhead",
+        ExitDiverge: "Exit Diverge",
+        DistanceKm: "Distance (km)",
+    },
+    previewFailed: "Preview could not be rendered",
+
+    roadTheme: "Road Theme",
+    themes: {
+        HighwayGreen: "Motorway Green",
+        StateRoadBlue: "State Road Blue",
+        UrbanWhite: "Urban White",
+    },
+    laneCount: "Lane Count",
+    roadCodes: "Route Number (separate several with spaces: O-4 E80)",
+    destinations: "Destinations (one per line, up to 6)",
+    distanceHint: "A trailing number moves to the km column on the right: Ankara 450",
+    exitHint: "Leave the distance empty for an overhead sign, fill it in for a roadside sign",
+    pictogramHint:
+        "Pictograms: [airport] [bus_station] [train_station] [bridge] [ferry] [industry] [ski] [beach] [hospital] " +
+        "[motorway] [stop] [fuel] [food] [tunnel] [train] [bus] [tram]",
+
+    exitDistance: "Distance to Exit",
+    exitNumber: "Exit Number",
+    subBoxTheme: "Lower Box Theme",
+    subBoxRoadCode: "Lower Box Route Number",
+    subBoxDestinations: "Lower Box Destinations (up to 3)",
+
+    panelTab: (index, lanes) => `Panel ${index} (${lanes}L)`,
+    addPanel: "Add a panel",
+    removePanel: "Delete the selected panel",
+    panelTheme: "Panel Background",
+    arrowType: "Arrow Type",
+    noArrow: "None",
+    arrows: {
+        DownLane: "Lane arrow",
+        ExitRight: "Exit right",
+        ExitLeft: "Exit left",
+        RightTurn: "Turn right",
+        LeftTurn: "Turn left",
+        Straight: "Straight ahead",
+        DownAndExitRight: "Lane arrow + exit right (rightmost lane)",
+        None: "No arrow",
+    },
+    panelDistance: "Distance",
+    exitPlate: "Exit Plate",
+    plateColors: {
+        Orange: "Orange",
+        Green: "Green",
+        Blue: "Blue",
+        White: "White",
+    },
+
+    boxTab: (index) => `Box ${index}`,
+    addBox: "+ Box",
+    addBoxTooltip: "Add new content below",
+    removeBox: "Delete the selected box",
+    box: "Box:",
+    boxThemes: {
+        None: "Plain",
+        HighwayGreen: "Green",
+        StateRoadBlue: "Blue",
+        UrbanWhite: "White",
+    },
+    plainBoxTooltip: "Written directly on the panel background, without a box",
+    roadCode: "Route No.:",
+    boxHint: "Several route numbers: O-4 E80. Side-by-side columns: Çağlayan | Şişli",
+
+    place: "Place",
+    edit: "Select / Edit",
+    undo: "Undo",
+    clearAll: "Delete All",
+    confirmClear: "Are you sure?",
+    signCount: (count) => `Signs: ${count}`,
+    selectedSign: "Selected Sign",
+    move: "Move",
+    clone: "Copy",
+    delete: "Delete",
+    release: "Deselect",
+    placeHint: "Left Click: Place • R: Rotate • Right Click / Esc: Close",
+    moveHint: "Left Click: Move Here • R: Rotate • Right Click / Esc: Cancel",
+    selectHint: "Left Click: Select a Sign • Right Click / Esc: Close",
+    editHint: "Changes apply live • Del: Delete • Esc: Deselect",
+};
