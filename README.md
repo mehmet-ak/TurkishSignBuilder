@@ -1,0 +1,124 @@
+# Turkish Sign Builder
+
+![Turkish Sign Builder](Properties/Thumbnail.png)
+
+**[Download on Paradox Mods](https://mods.paradoxplaza.com/mods/174679/Windows)**
+
+Turkish Sign Builder is a mod for Cities: Skylines II. It lets you design road signs in the style of the Turkish General Directorate of Highways (KGM) and place them in your city as full 3D objects. You write the text, and the sign, its support and its proportions are generated for you.
+
+## Features
+
+- **Three sign types:** Lane Overhead (1-4 independent panels side by side), Exit Diverge and Distance (km).
+- **Four supports:** Full Gantry, Cantilever, Twin Post and Single Post. Gantries adapt to the width of the road.
+- **Three road classes:** Motorway Green, State Road Blue and Urban White, which can also be combined as boxes on one sign.
+- **Route badges, exit plates, arrows and 17 pictograms,** for example `[airport]`, `[hospital]` or `[bus_station]`. All Turkish characters are supported.
+- **Live preview** while you type, on the panel and at the cursor.
+- **Edit at any time:** select a placed sign to change, move, copy or delete it.
+- **English and Turkish interface.** Switch with TR | EN in the panel header or in Options.
+
+## How to Use
+
+1. Open the panel with the sign button at the top left of the screen.
+2. Choose a support and a template, then fill in the sign.
+3. Press **Place** and click a road. The sign aligns itself with the road; on open terrain it stands freely.
+4. Press **R** to turn the sign. Right click or Esc goes back one step.
+
+## Save-Safe
+
+Signs are stored separately from the city's own objects, and roads and buildings are never modified.
+
+| Situation | Result |
+| --- | --- |
+| You load a city without the mod | The city loads normally, just without the signs. |
+| You do **not** save while the mod is missing | All signs return when you reinstall it. |
+| You **do** save without the mod | The signs are permanently removed from that save. |
+
+## Architecture
+
+Everything on a sign is described by one data model, `SignConfig` in `Domain/`. The rest of the mod turns it into pictures, meshes and save data.
+
+- **2D engine (`Rendering/`):** plain C# with no Unity dependency. It reads the TrueType fonts and SVG pictograms, lays out the sign and draws it to a bitmap, so signs can be rendered and checked without starting the game.
+- **Procedural 3D (`Geometry/`):** supports and plates are generated in code; there are no pre-made models. The geometry is plain C# as well, and only `Geometry/Unity/` creates Unity meshes, materials and textures.
+- **Isolated saving (`Systems/SignSaveSystem.cs`):** all signs live in the system's own versioned data block. No components are added to the game's entities, so the game can skip the block when the mod is missing. A damaged sign is skipped on its own instead of breaking the save.
+- **Interface (`UI/`):** a React and TypeScript panel that talks to the C# side through the game's UI bindings.
+
+Code comments and [CLAUDE.md](CLAUDE.md), the detailed development notes, are in Turkish.
+
+## Building & Testing from Source
+
+### Requirements
+
+- Windows and Cities: Skylines II with its official modding toolchain, installed from the game's Options menu. The toolchain sets the `CSII_*` environment variables that the project uses.
+- .NET SDK 8 or later
+- Node.js 18 or later
+
+### Build
+
+Run this in the project root:
+
+```powershell
+dotnet build -c Release
+```
+
+This compiles the C# code, installs the npm packages if they are missing, bundles the interface with webpack and copies the mod to the game's local `Mods` folder. Debug and Release use the same folder, so do not build both at the same time.
+
+To rebuild only the interface:
+
+```powershell
+cd UI
+npm ci
+npm run build
+```
+
+### Offline tests
+
+The tools in `Tools/` check the mod without starting the game. Build the mod first, then the tools:
+
+```powershell
+foreach ($tool in "SignPreview", "GeometryCheck", "SaveCheck", "BindingCheck", "MonoCheck") {
+    dotnet build "Tools/$tool" -c Release
+}
+```
+
+| Tool | What it does |
+| --- | --- |
+| `SignPreview` | Draws sample signs to PNG files. `--aliases` checks that the English and Turkish pictogram names give the same picture. |
+| `GeometryCheck` | Checks supports, plates, alignment with the road and click detection. `--render <folder>` also draws the models. |
+| `SaveCheck` | Checks the save format, including damaged and unknown data. |
+| `BindingCheck` | Checks the UI bindings, the references to the game's assemblies and language switching. |
+| `MonoCheck` | Runs the other tools on the game's own Mono runtime. `SaveCheck` and `BindingCheck` need it. |
+
+```powershell
+$mod = "bin/Release/net48/TurkishSignBuilder.dll"
+$mono = "Tools/MonoCheck/bin/Release/net8.0/MonoCheck.exe"
+
+& "Tools/SignPreview/bin/Release/net48/SignPreview.exe" "Tools/SignPreview/output"
+& "Tools/SignPreview/bin/Release/net48/SignPreview.exe" --aliases
+& "Tools/GeometryCheck/bin/Release/net48/GeometryCheck.exe"
+& $mono "Tools/SaveCheck/bin/Release/net48/SaveCheck.exe" $mod
+& $mono "Tools/BindingCheck/bin/Release/net48/BindingCheck.exe" $mod "UI/src/bindings.ts"
+```
+
+`BindingCheck` may print a Mono "out of sync" message at the end. It can be ignored if `ALL PASSED` appears above it.
+
+## AI Disclosure
+
+This mod was developed with the help of an AI coding assistant (Claude), which was used for the code, the interface texts, the mod description, this README and the thumbnail layout. The screenshots on the mod page are taken in the game, and the mod was tested in the game by the author.
+
+## License
+
+The source code is released under the [MIT License](LICENSE). Bundled third-party assets keep their own terms: the Overpass fonts in `Resources/Fonts` are © 2016 Red Hat, Inc. and licensed under the [SIL Open Font License 1.1](https://openfontlicense.org), and the road sign pictograms in `Resources/Icons` are not covered by the MIT License.
+
+## Disclaimer
+
+This is an unofficial fan project and is not affiliated with KGM. The signs are made for use in the game only.
+
+## Türkçe
+
+KGM standartlarında 3D yol tabelaları tasarlayıp Cities: Skylines II şehrinize yerleştirin: tam portal, L-konsol, çift ve tek direk. Modu [Paradox Mods](https://mods.paradoxplaza.com/mods/174679/Windows) üzerinden indirebilirsiniz.
+
+- Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir.
+- Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
+- Kaynak kod MIT lisanslıdır. Mod, yapay zekâ kodlama asistanı (Claude) yardımıyla geliştirilmiştir.
+
+Bu resmî olmayan bir hayran projesidir ve KGM ile bağlantısı yoktur.
