@@ -1,6 +1,6 @@
-﻿<Publish>
+<Publish>
 	<!--İlk yayından sonra Paradox Mods'un verdiği numara buraya yazılır; NewVersion ve Update profilleri onsuz çalışmaz.-->
-	<ModId Value="" />
+	<ModId Value="174679" />
 	<DisplayName Value="Turkish Sign Builder" />
 	<ShortDescription Value="Design and place 3D road signs to the Turkish highway (KGM) standard: gantries, cantilevers and roadside signs. English and Turkish interface." />
 	<!--Satır başı boşlukları olduğu gibi gönderildiğinden metin girintisiz yazılır. Sınırlı markdown desteklenir.-->
@@ -35,11 +35,11 @@ This is an unofficial fan project and is not affiliated with KGM.
 	</LongDescription>
 	<Thumbnail Value="Properties/Thumbnail.png" />
 	<!--Oyun içi görüntüler; yazıldıkları sırayla gönderilir.-->
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.14.40.30.png" />
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.51.92.png" />
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.26.80.png" />
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.05.97.png" />
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.16.29.23.png" />
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.14.40.30.jpg" />
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.51.92.jpg" />
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.26.80.jpg" />
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.05.97.jpg" />
+	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.16.29.23.jpg" />
 	<Tag Value="Code Mod" />
 	<!--Yapay zekâ beyanı, en fazla 1000 karakter. AiTag bilerek yazılmadı: geçerli adları yalnızca Paradox sunucusu verir, bilinmeyen ad yayını durdurur.-->
 	<Disclosure Value="This mod was developed with the help of an AI coding assistant (Claude), which was used for the code, the interface texts, this description and the thumbnail layout. The screenshots are taken in the game, and the mod was tested in the game by the author." />
