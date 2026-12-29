@@ -31,6 +31,8 @@ Turkish Sign Builder lets you design road signs in the style of the Turkish Gene
 ## Türkçe
 KGM standartlarında 3D yol tabelaları tasarlayıp şehrinize yerleştirin: tam portal, L-konsol, çift ve tek direk. Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir. Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
 
+[Source Code &amp; Issues](https://github.com/mehmet-ak/TurkishSignBuilder)
+
 This is an unofficial fan project and is not affiliated with KGM.
 	</LongDescription>
 	<Thumbnail Value="Properties/Thumbnail.png" />
@@ -44,6 +46,7 @@ This is an unofficial fan project and is not affiliated with KGM.
 	<!--Yapay zekâ beyanı, en fazla 1000 karakter. AiTag bilerek yazılmadı: geçerli adları yalnızca Paradox sunucusu verir, bilinmeyen ad yayını durdurur.-->
 	<Disclosure Value="This mod was developed with the help of an AI coding assistant (Claude), which was used for the code, the interface texts, this description and the thumbnail layout. The screenshots are taken in the game, and the mod was tested in the game by the author." />
 	<ForumLink Value="" />
+	<ExternalLink Type="github" Url="https://github.com/mehmet-ak/TurkishSignBuilder" />
 	<!--UI/mod.json içindeki sürümle aynı tutulur.-->
 	<ModVersion Value="1.0.0" />
 	<GameVersion Value="1.7.*" />
