@@ -13,6 +13,7 @@ namespace TurkishSignBuilder.Systems
         private SignEditor m_Editor;
         private TurkishSignToolSystem m_ToolSystem;
         private SignRenderSystem m_RenderSystem;
+        private RoadTopologySystem m_TopologySystem;
 
         public override GameMode gameMode => GameMode.Game;
 
@@ -29,11 +30,13 @@ namespace TurkishSignBuilder.Systems
             m_Editor = new SignEditor(Mod.log, Path.Combine(EnvPath.kUserDataPath, "ModsData", nameof(TurkishSignBuilder), "presets.json"));
             m_ToolSystem = World.GetOrCreateSystemManaged<TurkishSignToolSystem>();
             m_RenderSystem = World.GetOrCreateSystemManaged<SignRenderSystem>();
+            m_TopologySystem = World.GetOrCreateSystemManaged<RoadTopologySystem>();
             m_Editor.ToolModeRequested += m_ToolSystem.SetMode;
             m_Editor.SelectionActionRequested += m_ToolSystem.Apply;
             m_Editor.UndoRequested += m_RenderSystem.RemoveLast;
             m_Editor.ClearRequested += m_RenderSystem.RemoveAll;
             m_Editor.LanguageRequested += Mod.Localization.Select;
+            m_Editor.RoadReadRequested += ReadRoad;
             m_Editor.SetLanguage(Mod.Localization.Language);
 
             base.OnCreate();
@@ -44,11 +47,33 @@ namespace TurkishSignBuilder.Systems
             Mod.log.Info($"{Mod.LogPrefix} UI bindings registered. Config: {m_Editor.CurrentConfig}");
         }
 
+        private void ReadRoad(RoadReadAction action)
+        {
+            Mod.log.Info($"{Mod.LogPrefix} Road reading: {action}");
+            switch (action)
+            {
+                case RoadReadAction.Pick:
+                    m_ToolSystem.ToggleReading();
+                    break;
+                case RoadReadAction.FromSign:
+                    m_ToolSystem.ReadRoadOfSelection();
+                    break;
+                case RoadReadAction.Flip:
+                    m_TopologySystem.Flip();
+                    break;
+                case RoadReadAction.Close:
+                    m_TopologySystem.Clear();
+                    break;
+            }
+        }
+
         protected override void OnUpdate()
         {
             // Araç Esc ile veya başka bir araç seçilerek de kapanabildiği için durum her karede kaynağından okunur;
             // binding yalnızca değer değişince UI'a gönderir.
             m_Editor.SetPlacementState(m_ToolSystem.Mode, m_RenderSystem.PlacedCount, m_RenderSystem.CanUndo, m_RenderSystem.Selected != null);
+            m_Editor.SetRoadReading(m_TopologySystem.Reading);
+            m_TopologySystem.IsShown = m_Editor.IsPanelVisible;
             m_Editor.SetLanguage(Mod.Localization.Language); // Ayarlar ekranından ve oyun dilinden de değişebilir.
             base.OnUpdate();
         }

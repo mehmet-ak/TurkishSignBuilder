@@ -13,7 +13,7 @@ namespace TurkishSignBuilder.Tools
         {
             Console.WriteLine("Random networks:");
             var random = new Random(20261230);
-            int cities = 0, exits = 0, targets = 0;
+            int cities = 0, exits = 0, targets = 0, far = 0;
             string error = null;
             for (; cities < 1500 && error == null; cities++)
             {
@@ -22,6 +22,25 @@ namespace TurkishSignBuilder.Tools
                 var query = new GraphQuery(edge.Id, (float)random.NextDouble(), random.Next(2) == 0) { MaxDistance = 1500, MaxEdges = 100000, MaxTargetsPerKind = 1000 };
                 var report = TopologyAnalyzer.Analyze(city.Build(), query);
                 error = TopologyAnalyzer.Analyze(city.Build(random), query).ToString() == report.ToString() ? Verify(city, query, report) : "order dependent";
+                if (error == null)
+                {
+                    query.MaxDistance = random.Next(100, 1500);
+                    var full = TopologyAnalyzer.Analyze(city.Build(), query);
+                    var partial = TopologyAnalyzer.Analyze(RoadGraphBuilder.Build(city, query), query);
+                    error = Program.Describe(full) == Program.Describe(partial) ? null : $"reading only {query.MaxDistance} m gives {partial} instead of {full}";
+
+                    // İkinci kademe: tam ve parça okuma aynı sonucu verir, uzak dış bağlantılar dışında hiçbir şey değişmez.
+                    query.BackboneMaxDistance = query.MaxDistance + random.Next(2000);
+                    query.HighwayMaxEdges = query.ArterialMaxEdges = 100000;
+                    var extended = TopologyAnalyzer.Analyze(city.Build(), query);
+                    var extendedPartial = TopologyAnalyzer.Analyze(RoadGraphBuilder.Build(city, query), query);
+                    if (error == null && Program.Describe(extended) != Program.Describe(extendedPartial))
+                        error = $"second stage gives {extendedPartial} instead of {extended}";
+                    far += extended.Exits.SelectMany(e => e.Destinations).Concat(extended.Ahead).Count(d => d.Kind == DestinationKind.OutsideConnection && d.Distance > query.MaxDistance);
+                    if (error == null && LongRangeChecks.Strip(extended, query.MaxDistance) != full.ToString())
+                        error = $"second stage changes the local result to {extended} from {full}";
+                }
+
                 if (error != null)
                     error = $"city {cities}: {error}; {report}";
                 exits += report.Exits.Count;
@@ -29,6 +48,8 @@ namespace TurkishSignBuilder.Tools
             }
 
             Program.Report($"{cities} random cities, {exits} exits, {targets} targets match a brute-force search", error == null && targets > 1000, error ?? "too few targets");
+
+            Program.Report($"the second stage finds {far} more outside connections and changes nothing else", error == null && far > 50, far);
 
             var grid = CreateGrid(60);
             var watch = Stopwatch.StartNew();
@@ -44,6 +65,7 @@ namespace TurkishSignBuilder.Tools
         {
             var city = new TestCity();
             var count = random.Next(3, 14);
+            var highwayShare = random.Next(3) == 0 ? 1 : 4; // Kentlerin üçte biri yalnızca otoyoldur.
             for (var i = 0; i < count; i++)
             {
                 if (random.Next(6) == 0)
@@ -55,9 +77,9 @@ namespace TurkishSignBuilder.Tools
             for (int i = 0, edges = count + random.Next(count); i < edges; i++)
             {
                 int a = random.Next(count), b = random.Next(count), oneWay = random.Next(4);
-                var flags = (random.Next(4) == 0 ? RoadEdgeFlags.Highway : 0) | (random.Next(6) == 0 ? RoadEdgeFlags.Tunnel : 0) | (random.Next(10) == 0 ? RoadEdgeFlags.Roundabout : 0);
+                var flags = (random.Next(highwayShare) == 0 ? RoadEdgeFlags.Highway : 0) | (random.Next(6) == 0 ? RoadEdgeFlags.Tunnel : 0) | (random.Next(10) == 0 ? RoadEdgeFlags.Roundabout : 0);
                 city.Road(i, a, b, random.Next(3) == 0 ? null : "road" + random.Next(6), oneWay == 0 ? 0 : 1, oneWay == 1 ? 0 : 1, flags,
-                    random.Next(3) == 0 ? null : "district" + random.Next(4), random.Next(1, 400));
+                    random.Next(3) == 0 ? null : "district" + random.Next(4), random.Next(1, 400)).SpeedLimit = random.Next(3, 7) * 10;
             }
 
             return city;
@@ -74,7 +96,7 @@ namespace TurkishSignBuilder.Tools
             foreach (var exit in report.Exits)
             {
                 // Halkada geri dönülmeyen düğümler dışarıdan bilinemez; orada yalnızca yukarıdaki kurallar denetlenir.
-                if (isRing && !city.Nodes.Single(n => n.Id == report.DecisionNode).IsRoundabout)
+                if (isRing && (report.Has(RoadAheadFlags.InsideRoundabout) || !city.Nodes.Single(n => n.Id == report.DecisionNode).IsRoundabout))
                     continue;
 
                 var expected = Reach(city, exit, report.DecisionNode.Value, query.MaxDistance);

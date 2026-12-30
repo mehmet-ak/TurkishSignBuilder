@@ -10,6 +10,9 @@ namespace TurkishSignBuilder.Systems
 
         /// <summary>Düzenlemede seçili tabela imlece alınmış durumda. UI'dan doğrudan istenmez, SelectionAction.Move ile başlar.</summary>
         Move,
+
+        /// <summary>Tıklanan yol okunur. Önceki mod altta bekler; UI'dan RoadReadAction.Pick ile istenir.</summary>
+        Read,
     }
 
     /// <summary>Seçili tabelaya uygulanan işlemler.</summary>

@@ -11,6 +11,11 @@ namespace TurkishSignBuilder.Systems
     /// <summary>İmlecin altındaki yolun, o noktadaki trafiğin gidiş yönünden okunmuş hali.</summary>
     internal readonly struct RoadTarget
     {
+        public readonly Entity Edge;
+
+        /// <summary>Position'ın eğri parametresi (0-1).</summary>
+        public readonly float T;
+
         /// <summary>Profile'ın geldiği yol kesiti varlığı.</summary>
         public readonly Entity Composition;
         public readonly RoadProfile Profile;
@@ -24,8 +29,10 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Trafiğin gidiş yönü; yatay ve birim uzunlukta.</summary>
         public readonly float3 Direction;
 
-        public RoadTarget(Entity composition, RoadProfile profile, bool reversed, float3 position, float3 direction)
+        public RoadTarget(Entity edge, float t, Entity composition, RoadProfile profile, bool reversed, float3 position, float3 direction)
         {
+            Edge = edge;
+            T = t;
             Composition = composition;
             Profile = profile;
             Reversed = reversed;
@@ -57,7 +64,7 @@ namespace TurkishSignBuilder.Systems
             var offset = math.dot(cursor.xz - position.xz, new float2(tangent.y, -tangent.x));
             var profile = ReadProfile(entities, edge, composition, position, offset, leftHandTraffic).FacingTrafficAt(offset, out var reversed);
             var direction = reversed ? -tangent : tangent;
-            target = new RoadTarget(composition, profile, reversed, position, new float3(direction.x, 0, direction.y));
+            target = new RoadTarget(edge, t, composition, profile, reversed, position, new float3(direction.x, 0, direction.y));
             return true;
         }
 

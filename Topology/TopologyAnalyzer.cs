@@ -35,9 +35,8 @@ namespace TurkishSignBuilder.Topology
                 return report;
             }
 
-            var t = Math.Max(0, Math.Min(1, query.Forward ? query.T : 1 - query.T));
-            var remaining = edge.Length * (1 - t);
-            var ahead = new DestinationSearch(graph, query, Named(edge.RoadName), edge.Districts.Names);
+            var remaining = query.GetRemaining(edge);
+            var ahead = new DestinationSearch(graph, query, Named(edge.RoadName), edge.Districts.Names, road.Has(RoadEdgeFlags.Highway));
             ahead.Start(road, remaining);
 
             var approach = road.Has(RoadEdgeFlags.Roundabout)
@@ -48,12 +47,19 @@ namespace TurkishSignBuilder.Topology
             {
                 report.Decision = DecisionKind.Roundabout;
                 report.Flags |= RoadAheadFlags.InsideRoundabout;
+                var t = query.Forward ? query.T : 1 - query.T;
                 var heading = TurnAngles.Flatten(road.EntryHeading) * (1 - t) + TurnAngles.Flatten(road.ExitHeading) * t;
                 report.Exits = FindRingExits(graph, approach, heading, blocked);
             }
             else
             {
                 report.Exits = FindExits(graph, report.Decision, approach, blocked);
+            }
+
+            if (report.Has(RoadAheadFlags.DecisionOutOfRange))
+            {
+                ahead.StopAt(approach.Step, approach.Distance);
+                ahead.ExploreBackbone(new int[0]);
             }
 
             report.Ahead = ahead.GetResult();
@@ -65,7 +71,9 @@ namespace TurkishSignBuilder.Topology
 
             if (report.DecisionDistance < NearJunctionDistance && IsJunction(report.Decision))
                 report.Flags |= RoadAheadFlags.NearJunction;
-            report.VisitedEdges = ahead.Visited + CollectDestinations(graph, query, report.Exits, approach, ahead, blocked);
+            var (visited, backbone) = CollectDestinations(graph, query, report.Exits, approach, ahead, blocked);
+            report.VisitedEdges = ahead.Visited + visited;
+            report.VisitedBackbone = ahead.VisitedBackbone + backbone;
             if (string.IsNullOrEmpty(edge.RoadName) && !report.Ahead.Concat(report.Exits.SelectMany(e => e.Destinations)).Any(d => d.Kind == DestinationKind.NamedRoad))
                 report.Flags |= RoadAheadFlags.Unnamed;
             return report;
@@ -183,6 +191,10 @@ namespace TurkishSignBuilder.Topology
                 var (step, distance) = queue.OrderBy(q => q.Distance).ThenBy(q => q.Step.Edge.Id).First();
                 queue.Remove((step, distance));
                 blocked.Add(step.EndNode);
+                var node = graph.GetNode(step.EndNode);
+                if (node.IsOutsideConnection || node.IsBoundary)
+                    continue;
+
                 foreach (var next in graph.GetNext(step, uTurns: false))
                 {
                     if (!next.Has(RoadEdgeFlags.Roundabout))
@@ -276,17 +288,19 @@ namespace TurkishSignBuilder.Topology
         }
 
         /// <summary>Kalan kenar bütçesini kollara eşit böler; kolun kullanmadığı pay sonrakilere kalır.</summary>
-        /// <returns>Ziyaret edilen kenar sayısı.</returns>
-        private static int CollectDestinations(RoadGraph graph, GraphQuery query, IReadOnlyList<RoadExit> exits, Approach approach, DestinationSearch ahead, ICollection<int> blocked)
+        /// <returns>Yerel aramada ve ikinci kademede ziyaret edilen kenar sayıları.</returns>
+        private static (int Visited, int Backbone) CollectDestinations(RoadGraph graph, GraphQuery query, IReadOnlyList<RoadExit> exits, Approach approach, DestinationSearch ahead, ICollection<int> blocked)
         {
             var left = Math.Max(0, query.MaxEdges - ahead.Visited);
             var roads = ahead.KnownRoads.Concat(Named(approach.RoadName));
             var districts = ahead.KnownDistricts.Concat(ahead.Found.Where(d => d.Kind == DestinationKind.District).Select(d => d.Name)).ToList();
             var searches = new List<DestinationSearch>();
+            var startsOnHighway = graph.TryGetEdge(query.Edge, out var start) && (start.Flags & RoadEdgeFlags.Highway) != 0;
             for (var i = 0; i < exits.Count; i++)
             {
-                var search = new DestinationSearch(graph, query, roads, districts);
+                var search = new DestinationSearch(graph, query, roads, districts, startsOnHighway);
                 search.Explore(approach.Step, exits[i], approach.Districts, blocked, left / (exits.Count - i));
+                search.ExploreBackbone(blocked);
                 left -= search.Visited;
                 exits[i].IsTruncated = search.IsTruncated;
                 searches.Add(search);
@@ -300,8 +314,8 @@ namespace TurkishSignBuilder.Topology
             }
 
             for (var i = 0; i < exits.Count; i++)
-                exits[i].Destinations = searches[i].GetResult();
-            return searches.Sum(s => s.Visited);
+                exits[i].Destinations = searches[i].GetResult(landingFirst: startsOnHighway && (exits[i].Role == ExitRole.Ramp || !exits[i].IsHighway));
+            return (searches.Sum(s => s.Visited), searches.Sum(s => s.VisitedBackbone));
         }
     }
 }

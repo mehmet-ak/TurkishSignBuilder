@@ -22,6 +22,9 @@ namespace TurkishSignBuilder.Tools
             {
                 Console.WriteLine("Runtime: " + (Type.GetType("Mono.Runtime") != null ? "Mono" : ".NET Framework"));
                 Scenarios.Run();
+                ReaderChecks.Run();
+                LongRangeChecks.Run();
+                DenseCityChecks.Run();
                 RandomChecks.Run();
             }
             catch (Exception exception)
@@ -36,7 +39,7 @@ namespace TurkishSignBuilder.Tools
 
         /// <summary>
         /// Senaryoyu çözer. Her senaryoda ayrıca denetlenir: karışık sırayla kurulan graf aynı raporu, aynadaki graf sağı solu
-        /// değişmiş aynı raporu verir ve kenar bütçesi aşılmaz.
+        /// değişmiş aynı raporu verir, yalnızca yakın çevresi okunan şehir aynı raporu verir ve kenar bütçesi aşılmaz.
         /// </summary>
         public static RoadAheadReport Analyze(TestCity city, GraphQuery query)
         {
@@ -46,12 +49,16 @@ namespace TurkishSignBuilder.Tools
 
             var shuffled = TopologyAnalyzer.Analyze(city.Build(new Random(7)), query);
             Check("same report for any insertion order", shuffled.ToString() == report.ToString(), shuffled.ToString());
+            Check("same report when only the surroundings are read", Describe(TopologyAnalyzer.Analyze(RoadGraphBuilder.Build(city, query), query)) == Describe(report), report.ToString());
             var mirrored = TopologyAnalyzer.Analyze(city.Build(mirror: true), query);
             Check("mirrored city mirrors every exit", report.Exits.Count == mirrored.Exits.Count && report.Exits.All(e =>
                 mirrored.Exits.Any(m => m.Step.ToString() == e.Step.ToString() && m.Direction == Mirror(e.Direction) && m.Role == e.Role)), mirrored.ToString());
             Check("edge budget is respected", report.VisitedEdges <= query.MaxEdges, $"{report.VisitedEdges} edges");
             return report;
         }
+
+        /// <summary>Raporun metninde görünmeyen alanlarla birlikte.</summary>
+        public static string Describe(RoadAheadReport report) => $"{report} {report.VisitedEdges} {string.Join(",", report.Exits.Select(e => e.IsTruncated))}";
 
         private static TurnDirection Mirror(TurnDirection direction)
         {

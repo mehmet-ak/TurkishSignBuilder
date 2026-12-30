@@ -92,7 +92,8 @@ namespace TurkishSignBuilder.Systems
             }
         }
 
-        private SignAppearance CreateAppearance(SignConfig config)
+        /// <summary>Tabelaların ve yol işaretlerinin ortak malzemeleri; ilk istendiğinde oluşturulur.</summary>
+        internal SignMaterials GetMaterials()
         {
             if (m_Materials == null)
             {
@@ -100,8 +101,14 @@ namespace TurkishSignBuilder.Systems
                 Mod.log.Info($"{Mod.LogPrefix} 3D materials created with shader {m_Materials.ShaderName}");
             }
 
+            return m_Materials;
+        }
+
+        private SignAppearance CreateAppearance(SignConfig config)
+        {
+            var materials = GetMaterials();
             var watch = Stopwatch.StartNew();
-            var appearance = new SignAppearance(config, m_Materials);
+            var appearance = new SignAppearance(config, materials);
             Mod.log.Info($"{Mod.LogPrefix} 3D face textures created in {watch.ElapsedMilliseconds} ms: {appearance.DescribeTextures()}");
             return appearance;
         }

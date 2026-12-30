@@ -49,7 +49,7 @@ namespace TurkishSignBuilder.Geometry.Unity
             appearance.Acquire();
         }
 
-        private static Mesh CreateMesh(MeshData data)
+        public static Mesh CreateMesh(MeshData data)
         {
             var mesh = new Mesh { name = "TurkishSign", hideFlags = HideFlags.HideAndDontSave };
             mesh.SetVertices(data.Positions.Select(ToVector).ToList());

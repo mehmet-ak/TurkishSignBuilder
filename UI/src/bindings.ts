@@ -26,8 +26,23 @@ export type PlaqueColor = "Orange" | "Green" | "Blue" | "White";
 
 // Adlar Systems/SignToolMode.cs ile aynı olmalıdır.
 /** "Move": düzenlemede seçili tabela imlece alınmış durumda. */
-export type ToolMode = "None" | "Place" | "Edit" | "Move";
+/** "Read": haritadan yol okunuyor; önceki mod altta bekler. */
+export type ToolMode = "None" | "Place" | "Edit" | "Move" | "Read";
 export type SelectionAction = "Move" | "Clone" | "Delete" | "Release";
+
+// Adlar Topology/RoadAheadReport.cs ve Systems/RoadReading.cs ile aynı olmalıdır.
+export type DecisionKind =
+    | "None"
+    | "Junction"
+    | "Diverge"
+    | "Roundabout"
+    | "RoadChange"
+    | "OutsideConnection"
+    | "DeadEnd";
+export type TurnDirection = "Straight" | "SlightRight" | "Right" | "SlightLeft" | "Left" | "UTurn";
+export type ExitRole = "Ordinary" | "Mainline" | "Ramp" | "Fork";
+export type DestinationKind = "OutsideConnection" | "District" | "NamedRoad" | "Tunnel" | "Bridge";
+export type RoadReadAction = "Pick" | "FromSign" | "Flip" | "Close";
 
 // Adlar Systems/SignLanguage.cs ile aynı olmalıdır.
 export type Language = "English" | "Turkish";
@@ -87,6 +102,54 @@ export interface SignConfig {
     footingMode: FootingMode;
 }
 
+/** Adı bilinmeyen her şeyin adı boş metindir; mesafeler tabeladan itibaren metredir. */
+export interface RoadDestination {
+    kind: DestinationKind;
+    name: string;
+    /** Oyuncunun verdiği ad. */
+    isCustomName: boolean;
+    distance: number;
+    /** Tünel ve köprünün uzunluğu; diğerlerinde 0. */
+    length: number;
+    /** Başka bir çıkıştan daha kısa yolu yok. */
+    isShortest: boolean;
+}
+
+export interface RoadExit {
+    direction: TurnDirection;
+    role: ExitRole;
+    roadName: string;
+    isCustomName: boolean;
+    distance: number;
+    isTruncated: boolean;
+    /** Öncelik sırasıyla. */
+    destinations: RoadDestination[];
+}
+
+/** Son yol okuması; alan adları Systems/RoadReading.cs ile aynı olmalıdır. */
+export interface RoadReport {
+    roadName: string;
+    isCustomName: boolean;
+    isHighway: boolean;
+    isDivided: boolean;
+    lanes: number;
+    opposingLanes: number;
+    /** km/sa */
+    speedLimit: number;
+    district: string;
+    /** Yalnızca yol ilçe sınırından geçiyorsa dolu. */
+    oppositeDistrict: string;
+    decision: DecisionKind;
+    decisionDistance: number;
+    isNearJunction: boolean;
+    isInsideRoundabout: boolean;
+    isClosedLoop: boolean;
+    isWrongWay: boolean;
+    ahead: RoadDestination[];
+    /** Sağdan sola, U dönüşü sonda. */
+    exits: RoadExit[];
+}
+
 export const panelVisible$ = bindValue<boolean>(mod.id, "panelVisible", false);
 export const config$ = bindValue<SignConfig | null>(mod.id, "config", null);
 export const activePanel$ = bindValue<number>(mod.id, "activePanel", 0);
@@ -101,6 +164,7 @@ export const hasSelection$ = bindValue<boolean>(mod.id, "hasSelection", false);
 export const language$ = bindValue<Language>(mod.id, "language", "English");
 /** Kullanıcının kayıtlı şablonlarının adları; ad tektir ve şablonun kimliğidir. */
 export const userPresets$ = bindValue<string[]>(mod.id, "userPresets", []);
+export const roadReport$ = bindValue<RoadReport | null>(mod.id, "roadReport", null);
 
 export const setPanelVisible = (visible: boolean) => trigger(mod.id, "setPanelVisible", visible);
 export const setCarrier = (carrier: CarrierType) => trigger(mod.id, "setCarrier", carrier);
@@ -134,10 +198,11 @@ export const loadPreset = (name: string) => trigger(mod.id, "loadPreset", name);
 export const savePreset = (name: string) => trigger(mod.id, "savePreset", name);
 export const deletePreset = (name: string) => trigger(mod.id, "deletePreset", name);
 
-export const setToolMode = (mode: Exclude<ToolMode, "Move">) => trigger(mod.id, "setToolMode", mode);
+export const setToolMode = (mode: Exclude<ToolMode, "Move" | "Read">) => trigger(mod.id, "setToolMode", mode);
 export const selectionAction = (action: SelectionAction) => trigger(mod.id, "selectionAction", action);
 export const undoPlacement = () => trigger(mod.id, "undoPlacement");
 export const clearPlacements = () => trigger(mod.id, "clearPlacements");
+export const readRoad = (action: RoadReadAction) => trigger(mod.id, "readRoad", action);
 export const setLanguage = (language: Language) => trigger(mod.id, "setLanguage", language);
 
 // Bölme sırası her zaman açıkça gönderilir; gecikmeli gönderilen yazı seçim değişse de doğru bölmeye işlenir.

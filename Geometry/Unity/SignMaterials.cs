@@ -46,6 +46,10 @@ namespace TurkishSignBuilder.Geometry.Unity
         private readonly Material m_HoverFrame;
         private readonly Material m_SelectionFrame;
 
+        /// <summary>İmlecin altındaki ve okunmuş yol noktasının işaretleri; gece de seçilsin diye kendileri parlar.</summary>
+        public Material RoadHover { get; }
+        public Material RoadRead { get; }
+
         public string ShaderName => m_Shader.name;
 
         public SignMaterials()
@@ -60,6 +64,18 @@ namespace TurkishSignBuilder.Geometry.Unity
             Concrete = Create("Concrete", new Color(0.55f, 0.54f, 0.52f), 0, 0.12f);
             m_HoverFrame = Create("HoverFrame", s_HoverColor, 0, 0.3f);
             m_SelectionFrame = Create("SelectionFrame", s_SelectionColor, 0, 0.3f);
+            RoadHover = CreateMarker("RoadHover", new Color(1, 0.8f, 0.1f));
+            RoadRead = CreateMarker("RoadRead", new Color(0.1f, 0.6f, 1));
+        }
+
+        private Material CreateMarker(string name, Color color)
+        {
+            const float luminance = 2; // cd/m²; gündüz pozlamasında görünmez, gece rengi okutur.
+
+            var material = Create(name, color, 0, 0.1f);
+            if (material.HasProperty(s_EmissiveColor))
+                material.SetColor(s_EmissiveColor, color * luminance);
+            return material;
         }
 
         /// <summary>Taşıyıcının rengi; normal tabelada null.</summary>
@@ -140,6 +156,8 @@ namespace TurkishSignBuilder.Geometry.Unity
             Object.Destroy(Concrete);
             Object.Destroy(m_HoverFrame);
             Object.Destroy(m_SelectionFrame);
+            Object.Destroy(RoadHover);
+            Object.Destroy(RoadRead);
         }
     }
 }

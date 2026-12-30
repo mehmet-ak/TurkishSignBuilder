@@ -34,6 +34,7 @@ namespace TurkishSignBuilder.Systems
         private readonly ValueBinding<bool> m_HasSelection;
         private readonly ValueBinding<string> m_Language;
         private readonly ValueBinding<string[]> m_UserPresets;
+        private readonly ValueBinding<RoadReading> m_RoadReport;
 
         /// <summary>m_PreviewImage'ın ait olduğu görünüm; panel kapalıyken çizim ertelendiği için geride kalabilir.</summary>
         private SignConfig m_PreviewKey;
@@ -44,12 +45,15 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Aktif config. Yerinde değiştirilmez; her değişiklikte yerine yeni nesne geçer.</summary>
         public SignConfig CurrentConfig => m_Config.value;
 
+        public bool IsPanelVisible => m_PanelVisible.value;
+
         // Yerleştirmeyi, seçimi ve dil tercihini oyun sistemleri tutar; burada yalnızca istek iletilir.
         public event Action<SignToolMode> ToolModeRequested;
         public event Action<SelectionAction> SelectionActionRequested;
         public event Action UndoRequested;
         public event Action ClearRequested;
         public event Action<SignLanguage> LanguageRequested;
+        public event Action<RoadReadAction> RoadReadRequested;
 
         /// <param name="presetPath">Kullanıcı şablonlarının dosyası; henüz bulunmayabilir.</param>
         public SignEditor(ILog log, string presetPath)
@@ -67,6 +71,7 @@ namespace TurkishSignBuilder.Systems
             m_HasSelection = new ValueBinding<bool>(Group, "hasSelection", false);
             m_Language = new ValueBinding<string>(Group, "language", nameof(SignLanguage.English));
             m_UserPresets = new ValueBinding<string[]>(Group, "userPresets", m_Presets.Names, new ArrayWriter<string>(new StringWriter()));
+            m_RoadReport = new ValueBinding<RoadReading>(Group, "roadReport", null, new RoadReadingWriter());
 
             Bindings = new IBinding[]
             {
@@ -81,6 +86,7 @@ namespace TurkishSignBuilder.Systems
                 m_HasSelection,
                 m_Language,
                 m_UserPresets,
+                m_RoadReport,
 
                 new TriggerBinding<bool>(Group, "setPanelVisible", SetPanelVisible),
                 new TriggerBinding<string>(Group, "setCarrier", v => SetEnum<CarrierType>(v, (c, e) => c.Carrier = e)),
@@ -150,6 +156,7 @@ namespace TurkishSignBuilder.Systems
                 new TriggerBinding(Group, "undoPlacement", () => UndoRequested?.Invoke()),
                 new TriggerBinding(Group, "clearPlacements", () => ClearRequested?.Invoke()),
                 new TriggerBinding<string>(Group, "setLanguage", RequestLanguage),
+                new TriggerBinding<string>(Group, "readRoad", RequestRoadRead),
             };
         }
 
@@ -173,6 +180,9 @@ namespace TurkishSignBuilder.Systems
 
         public void SetLanguage(SignLanguage language) => m_Language.Update(language.ToString());
 
+        /// <param name="reading">Son yol okuması; yoksa null.</param>
+        public void SetRoadReading(RoadReading reading) => m_RoadReport.Update(reading);
+
         /// <summary>Paneli kapatır ve taslağı varsayılana döndürür; bir şehrin taslağı diğerine taşınmaz.</summary>
         public void Reset()
         {
@@ -180,6 +190,7 @@ namespace TurkishSignBuilder.Systems
             m_Config.Update(SignConfig.CreateDefault());
             SelectPanel(0);
             SetPlacementState(SignToolMode.None, 0, false, false);
+            SetRoadReading(null);
             m_PreviewImage.Update(string.Empty);
             m_PreviewKey = null;
             m_Log.Info($"{Mod.LogPrefix} Editor reset: {CurrentConfig}");
@@ -232,7 +243,7 @@ namespace TurkishSignBuilder.Systems
 
         private void RequestToolMode(string name)
         {
-            if (TryParseEnum(name, out SignToolMode mode) && mode != SignToolMode.Move)
+            if (TryParseEnum(name, out SignToolMode mode) && mode != SignToolMode.Move && mode != SignToolMode.Read)
                 ToolModeRequested?.Invoke(mode);
         }
 
@@ -246,6 +257,12 @@ namespace TurkishSignBuilder.Systems
         {
             if (TryParseEnum(name, out SignLanguage language))
                 LanguageRequested?.Invoke(language);
+        }
+
+        private void RequestRoadRead(string name)
+        {
+            if (TryParseEnum(name, out RoadReadAction action))
+                RoadReadRequested?.Invoke(action);
         }
 
         private void SelectPanel(int index)

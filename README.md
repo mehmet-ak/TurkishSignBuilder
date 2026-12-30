@@ -18,6 +18,7 @@ Turkish Sign Builder is a mod for Cities: Skylines II. It lets you design road s
 - **Presets:** five ready-made KGM designs, plus your own designs saved by name and available in every city.
 - **Live preview** while you type, on the panel and at the cursor.
 - **Edit at any time:** select a placed sign to change, move, copy or delete it.
+- **Read Road:** click a road to see the next junction and where each exit leads: districts, roads, tunnels, bridges and outside connections, with distances. It only shows information; it does not fill in signs yet.
 - **Light on memory:** identical signs share their textures and meshes.
 - **English and Turkish interface.** Switch with TR | EN in the panel header or in Options.
 
@@ -28,6 +29,7 @@ Turkish Sign Builder is a mod for Cities: Skylines II. It lets you design road s
 3. Press **Place** and click a road. The sign aligns itself with the road; on open terrain it stands freely.
 4. Press **R** to turn the sign and use **Fine-Tuning** to adjust its position. Right click or Esc goes back one step.
 5. Press **Select / Edit** and click a sign to change it later.
+6. Not sure what to write? Press **Read Road** and click the road, or press **Read From Selected Sign**. **Flip** reads a two-way road in the other direction.
 
 ## Save-Safe
 
@@ -46,6 +48,7 @@ Everything on a sign is described by one data model, `SignConfig` in `Domain/`. 
 
 - **2D engine (`Rendering/`):** plain C# with no Unity dependency. It reads the TrueType fonts and SVG pictograms, lays out the sign and draws it to a bitmap, so signs can be rendered and checked without starting the game.
 - **Procedural 3D (`Geometry/`):** supports and plates are generated in code; there are no pre-made models. Identical signs share their meshes and textures, which are freed when the last sign using them is gone. The geometry is plain C# as well, and only `Geometry/Unity/` creates Unity meshes, materials and textures.
+- **Road topology (`Topology/`):** plain C# that finds the first decision point ahead of a sign, sorts the legal exits by direction and searches for the destinations behind each one. Only `Systems/RoadGraphReader.cs` reads the game's roads, once per request: up to 2.5 km on every road, then up to 15 km along motorways and main roads to find outside connections.
 - **Isolated saving (`Systems/SignSaveSystem.cs`):** all signs live in the system's own versioned data block. The current format is version 4, and versions 1-3 can still be read. No components are added to the game's entities, so the game can skip the block when the mod is missing. A damaged sign is skipped on its own instead of breaking the save.
 - **Interface (`UI/`):** a React and TypeScript panel that talks to the C# side through the game's UI bindings.
 
@@ -82,7 +85,7 @@ npm run build
 The tools in `Tools/` check the mod without starting the game. Build the mod first, then the tools:
 
 ```powershell
-foreach ($tool in "SignPreview", "GeometryCheck", "SaveCheck", "BindingCheck", "MonoCheck") {
+foreach ($tool in "SignPreview", "GeometryCheck", "GraphCheck", "SaveCheck", "BindingCheck", "MonoCheck") {
     dotnet build "Tools/$tool" -c Release
 }
 ```
@@ -91,8 +94,9 @@ foreach ($tool in "SignPreview", "GeometryCheck", "SaveCheck", "BindingCheck", "
 | --- | --- |
 | `SignPreview` | Draws sample signs to PNG files. `--aliases` checks that the English and Turkish pictogram names give the same picture. |
 | `GeometryCheck` | Checks supports, plates, alignment with the road, elevated roads, bases, fine-tuning and click detection. `--render <folder>` also draws the models. |
+| `GraphCheck` | Checks the road reading on artificial road networks: exits, forks, roundabouts, tunnels, districts, dense cities and distant outside connections, plus 1,500 random networks compared with a separate shortest-path search. `--print` shows the reports. |
 | `SaveCheck` | Checks the save format, including damaged and unknown data, saves from every earlier format, and the sharing of textures and meshes in a city with 500 signs. |
-| `BindingCheck` | Checks the UI bindings, the references to the game's assemblies, presets, settings and language switching. |
+| `BindingCheck` | Checks the UI bindings, the road report, the references to the game's assemblies, presets, settings and language switching. |
 | `MonoCheck` | Runs the other tools on the game's own Mono runtime. `SaveCheck` and `BindingCheck` need it. |
 
 ```powershell
@@ -102,11 +106,10 @@ $mono = "Tools/MonoCheck/bin/Release/net8.0/MonoCheck.exe"
 & "Tools/SignPreview/bin/Release/net48/SignPreview.exe" "Tools/SignPreview/output"
 & "Tools/SignPreview/bin/Release/net48/SignPreview.exe" --aliases
 & "Tools/GeometryCheck/bin/Release/net48/GeometryCheck.exe"
+& "Tools/GraphCheck/bin/Release/net48/GraphCheck.exe"
 & $mono "Tools/SaveCheck/bin/Release/net48/SaveCheck.exe" $mod
 & $mono "Tools/BindingCheck/bin/Release/net48/BindingCheck.exe" $mod "UI/src/bindings.ts"
 ```
-
-`BindingCheck` may print a Mono "out of sync" message at the end. It can be ignored if `ALL PASSED` appears above it.
 
 ## AI Disclosure
 
@@ -126,6 +129,7 @@ KGM standartlarında 3D yol tabelaları tasarlayıp Cities: Skylines II şehrini
 
 - Şerit, çıkış, mesafe, yerleşim giriş/çıkış (B-9/B-10) ve tünel/köprü/viyadük levhaları; otoyol, devlet yolu, şehir içi ve turistik renkler.
 - Gece okunabilen levhalar (Kapalı, Düşük, Yüksek), viyadük tabliyesine oturan ayaklar, ince ayar, hazır ve kendi kaydettiğiniz şablonlar.
+- Yoldan Oku: bir yola tıklayınca ilerideki kavşak, çıkışlar ve her çıkışın götürdüğü ilçe, yol, tünel, köprü ve şehir dışı bağlantılar mesafeleriyle görünür. Yalnızca bilgi verir, levhayı doldurmaz.
 - Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir.
 - Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
 - Kaynak kod MIT lisanslıdır. Mod, yapay zekâ kodlama asistanı (Claude) yardımıyla geliştirilmiştir.

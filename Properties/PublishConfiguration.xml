@@ -18,6 +18,7 @@ Turkish Sign Builder lets you design road signs in the style of the Turkish Gene
 - **Presets:** five ready-made KGM designs, plus your own designs saved by name and available in every city.
 - **Live preview** while you type, on the panel and at the cursor.
 - **Edit at any time:** select a placed sign to change, move, copy or delete it.
+- **Read Road:** click a road to see the next junction and where each exit leads: districts, roads, tunnels, bridges and outside connections, with distances. Use it to decide what to write on a sign.
 - **Light on memory:** identical signs share their textures and meshes.
 - **English and Turkish interface.** Switch with TR | EN in the panel header or in Options.
 
@@ -27,16 +28,17 @@ Turkish Sign Builder lets you design road signs in the style of the Turkish Gene
 3. Press **Place** and click a road. The sign aligns itself with the road; on open terrain it stands freely.
 4. Press **R** to turn the sign and use **Fine-Tuning** to adjust its position. Right click or Esc goes back one step.
 5. Press **Select / Edit** and click a sign to change it later.
+6. Not sure what to write? Press **Read Road** and click the road, or press **Read From Selected Sign**.
 
 ## Save-Safe
-- Signs are stored separately from the city's own objects, and roads and buildings are never modified.
+- Signs are stored separately from the city's own objects, and roads and buildings are never modified. Read Road only looks at the roads and saves nothing.
 - Cities saved with an older version keep all their signs. Signs on bridges stay where they were until you edit them.
 - If you remove the mod, your city still loads normally, just without the signs.
 - If you do **not** save while the mod is missing, all signs return when you reinstall it.
 - If you **do** save without the mod, the signs are permanently removed from that save.
 
 ## Türkçe
-KGM standartlarında 3D yol tabelaları tasarlayıp şehrinize yerleştirin: tam portal, L ve T konsol, çift ve tek direk, köprü montajı. Şerit, çıkış, mesafe, yerleşim giriş/çıkış ve tünel/köprü/viyadük levhaları; gece okunabilen levha yüzleri, viyadük tabliyesine oturan ayaklar, ince ayar ve kaydedilebilen şablonlar. Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir. Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
+KGM standartlarında 3D yol tabelaları tasarlayıp şehrinize yerleştirin: tam portal, L ve T konsol, çift ve tek direk, köprü montajı. Şerit, çıkış, mesafe, yerleşim giriş/çıkış ve tünel/köprü/viyadük levhaları; gece okunabilen levha yüzleri, viyadük tabliyesine oturan ayaklar, ince ayar ve kaydedilebilen şablonlar. Yoldan Oku ile bir yola tıklayıp ilerideki kavşağı, çıkışları ve her çıkışın götürdüğü ilçe, yol ve şehir dışı bağlantıları mesafeleriyle görün. Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir. Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
 
 [Source Code &amp; Issues](https://github.com/mehmet-ak/TurkishSignBuilder)
 
@@ -55,26 +57,17 @@ This is an unofficial fan project and is not affiliated with KGM.
 	<ForumLink Value="" />
 	<ExternalLink Type="github" Url="https://github.com/mehmet-ak/TurkishSignBuilder" />
 	<!--UI/mod.json içindeki sürümle aynı tutulur.-->
-	<ModVersion Value="1.1.0" />
+	<ModVersion Value="1.2.0" />
 	<GameVersion Value="1.7.*" />
 	<!--Yalnızca NewVersion ve Update ile gönderilir. LongDescription gibi girintisiz yazılır.-->
-	<ChangeLog>New signs
-- Town entry and exit signs (KGM B-9 and B-10), with optional population and elevation.
-- Tunnel, bridge and viaduct name signs, with an optional length panel.
-- Tourist Brown road class, for whole signs and for boxes on other signs.
+	<ChangeLog>New: Read Road
+- Click any road to see what lies ahead of a driver: the first junction, motorway exit, fork or roundabout, and each exit from right to left with the districts, roads, tunnels, bridges and outside connections it leads to, with distances.
+- Press Read From Selected Sign to read the road in front of a sign you have already placed, and Flip to read a two-way road in the other direction.
+- A ring and an arrow on the road show the point and the direction being read, also on bridges and slopes.
+- The result opens in its own window next to the panel. It can be moved, collapsed and closed.
+- Follows one-way roads and forbidden turns, and finds outside connections up to 15 km away along motorways and main roads.
+- Names you gave to roads are marked, so you can tell them from the names made up by the game.
+- Read Road only shows information. It does not fill in signs and never changes your roads.
 
-New supports
-- T-Cantilever for medians and Bridge Mount without poles.
-- On bridges and viaducts, posts now stand on the deck inside the parapets. Choose a short base, a base down to the ground, or Auto.
-
-New tools
-- Signs are readable at night. Set Night Brightness to Off, Low or High in Options.
-- Fine-tuning of height, sideways position and angle, before or after placing.
-- Presets: five ready-made KGM designs, plus your own designs, available in every city.
-
-Improvements
-- Identical signs share their textures and meshes, which saves memory in cities with many signs.
-- Fixed interface errors written to the game's log when the panel was opened.
-
-Cities saved with v1.0.0 keep all their signs. Signs on bridges stay where they were until you edit them.</ChangeLog>
+Signs, presets and settings from earlier versions work as before.</ChangeLog>
 </Publish>

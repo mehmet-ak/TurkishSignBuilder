@@ -20,6 +20,8 @@ namespace TurkishSignBuilder.Tools
             NodeRoundabout();
             Structures();
             DistrictBorder();
+            LandingDistrict();
+            LandingStreet();
             DeadEnd();
             Cloverleaf();
             LongHighway();
@@ -221,6 +223,118 @@ namespace TurkishSignBuilder.Tools
             var report = Analyze(city, 0.5f);
             Is("districts are entered in order, without a junction", report.Ahead.Count == 2 && report.Ahead[0].Name == "Pendik" && Near(report.Ahead[0].Distance, 300)
                 && report.Ahead[1].Name == "Tuzla" && Near(report.Ahead[1].Distance, 700), report);
+        }
+
+        /// <summary>Oyundaki Oak Crest durumu: otoyol ilçenin içinden geçer, rampa aynı ilçenin sokağına iner.</summary>
+        private static void LandingDistrict()
+        {
+            Title("7b. Exit into the district the highway runs through");
+            TestCity Create(DistrictPair highway, string firstStreet)
+            {
+                var city = new TestCity();
+                city.Node(1, 0, 0);
+                city.Node(2, 0, 200);
+                city.Outside(3, 0, 1900, "Califon");
+                city.Node(4, 60, 400);
+                city.Node(5, 120, 600);
+                city.Node(6, 320, 600);
+                city.Node(7, 520, 600);
+                city.Node(8, 520, 900);
+                city.Highway(1, 1, 2, "Applegate", 4).Districts = highway;
+                city.Highway(2, 2, 3, "Applegate", 3).Districts = highway;
+                // Rampa, sokağa inmeden önce otoyol olarak başka bir ilçenin üstünden geçer.
+                city.Highway(3, 2, 4, "Hickory", 1).Districts = highway;
+                city.Highway(4, 4, 5, "Hickory", 1).Districts = new DistrictPair("Blackbird Creek", "Blackbird Creek");
+                city.Road(5, 5, 6, "Highland Street", district: firstStreet);
+                city.Road(6, 6, 7, "Highland Street", district: "Oak Crest");
+                city.Road(7, 7, 8, "Sunset Street", district: "Moonlight Crest");
+                return city;
+            }
+
+            foreach (var (title, highway) in new[] { ("inside", new DistrictPair("Oak Crest", "Oak Crest")), ("along the border of", new DistrictPair(null, "Oak Crest")) })
+            {
+                var report = Analyze(Create(highway, "Oak Crest"), 0);
+                var ramp = report.Exits[0];
+                Is($"highway {title} the district: the ramp leads to that district first", ramp.Role == ExitRole.Ramp && ramp.Destinations[0].Name == "Oak Crest" && ramp.Destinations[0].IsLanding
+                    && Near(ramp.Destinations[0].Distance, 200 + ramp.Step.Edge.Length * 2), report);
+                Is("streets come before a district that is only passed on the highway", Names(ramp, DestinationKind.District) == "Oak Crest,Moonlight Crest,Blackbird Creek", report);
+                Is("the mainline does not lead to it", Names(report.Exits[1], DestinationKind.District) == "" && Names(report.Exits[1], DestinationKind.OutsideConnection) == "Califon", report);
+            }
+
+            var gap = Analyze(Create(new DistrictPair("Oak Crest", "Oak Crest"), null), 0);
+            Is("a first street outside any district does not hide it", gap.Exits[0].Destinations[0].Name == "Oak Crest" && gap.Exits[0].Destinations[0].IsLanding, gap);
+
+            var borderStreet = Create(new DistrictPair(null, "Oak Crest"), "Oak Crest");
+            borderStreet.Edges[4].Districts = new DistrictPair("Oak Crest", "Palmer Croft");
+            var border = Analyze(borderStreet, 0);
+            Is("a street on a border counts for both sides", Names(border.Exits[0], DestinationKind.District).StartsWith("Oak Crest,Palmer Croft"), border);
+
+            var ends = Create(new DistrictPair("Oak Crest", "Oak Crest"), "Oak Crest");
+            var last = Program.Analyze(ends, new GraphQuery(4, 0.5f, true));
+            Is("the end of the ramp names the district it reaches", last.Decision == DecisionKind.RoadChange && Names(last.Exits[0], DestinationKind.District).StartsWith("Oak Crest"), last);
+
+            var street = Program.Analyze(ends, new GraphQuery(5, 0.5f, true));
+            Is("for a street the driver's own district is still no destination", street.Ahead.Concat(street.Exits.SelectMany(e => e.Destinations)).All(d => d.Name != "Oak Crest" && !d.IsLanding), street);
+        }
+
+        /// <summary>Rampa caddeye inmeden önce ve indikten sonra pek çok otoyola bağlanır; caddenin adı yine de öndedir.</summary>
+        private static void LandingStreet()
+        {
+            Title("7c. Street the ramp comes down to");
+            TestCity Create(string firstStreet)
+            {
+                var city = new TestCity();
+                city.Node(1, 0, 0);
+                city.Node(2, 0, 200);
+                city.Outside(3, 0, 1900, "Califon");
+                city.Highway(1, 1, 2, "Applegate", 4);
+                city.Highway(2, 2, 3, "Applegate", 3);
+                // Bağlantı yolu boyunca, cadde görünmeden beş ayrı otoyol kolu ayrılır.
+                var from = 2;
+                for (var i = 0; i < 5; i++)
+                {
+                    city.Node(10 + i, 60 + i * 60, 300 + i * 60);
+                    city.Node(20 + i, 60 + i * 60, 600 + i * 60);
+                    city.Highway(10 + i, from, 10 + i, "Hickory", 2);
+                    city.Highway(20 + i, 10 + i, 20 + i, "Highway " + i, 1);
+                    from = 10 + i;
+                }
+
+                city.Node(30, 400, 540);
+                city.Node(31, 500, 540);
+                city.Node(32, 700, 540);
+                city.Node(33, 700, 800);
+                city.Highway(30, from, 30, "Hickory", 1);
+                city.Road(31, 30, 31, firstStreet);
+                city.Road(32, 31, 32, "Highland Street").IsCustomName = true;
+                city.Road(33, 32, 33, "Sunset Street");
+                return city;
+            }
+
+            var report = Analyze(Create("Highland Street"), 0);
+            var ramp = report.Exits[0];
+            var roads = ramp.Destinations.Where(d => d.Kind == DestinationKind.NamedRoad).ToList();
+            Is("the street comes before every connecting highway", ramp.Role == ExitRole.Ramp && roads[0].Name == "Highland Street" && roads[0].IsLanding && !roads[0].IsHighway
+                && roads.Count == 4 && roads.Skip(1).All(d => d.IsHighway && !d.IsLanding), report);
+            Is("the log text marks it", roads[0].ToString().Contains("(landing)"), roads[0]);
+            Is("only the first street is a landing", report.Exits.SelectMany(e => e.Destinations).All(d => d.Name != "Sunset Street" || !d.IsLanding), report);
+
+            var unnamed = Analyze(Create(null), 0).Exits[0].Destinations.First(d => d.Kind == DestinationKind.NamedRoad);
+            Is("an unnamed first street passes the landing on to the next named one, with its custom name", unnamed.Name == "Highland Street" && unnamed.IsLanding && unnamed.IsCustomName, unnamed);
+
+            var many = Program.Analyze(Create("Highland Street"), new GraphQuery(1, 0, true) { MaxTargetsPerKind = 100 });
+            Is("the streets after it keep their usual place behind the highways", many.Exits[0].Destinations.Last().Name == "Sunset Street" && !many.Exits[0].Destinations.Last().IsLanding, many);
+
+            // Rampanın sonu iki yöne açılan bir cadde: iki kol da aynı caddeye iner.
+            var end = Create("Highland Street");
+            end.Node(34, 400, 300);
+            end.Road(34, 30, 34, "Mulberry Street");
+            var last = Program.Analyze(end, new GraphQuery(30, 0.5f, true));
+            Is("at the end of the ramp each street is its own landing", last.Exits.Count == 2 && last.Exits.All(e => e.Destinations.First(d => d.Kind == DestinationKind.NamedRoad).Name == e.RoadName
+                && e.Destinations.First(d => d.Kind == DestinationKind.NamedRoad).IsLanding), last);
+
+            var street = Program.Analyze(Create("Highland Street"), new GraphQuery(33, 0.5f, false));
+            Is("nothing is a landing for a sign on a street", street.Ahead.Concat(street.Exits.SelectMany(e => e.Destinations)).All(d => !d.IsLanding), street);
         }
 
         private static void DeadEnd()

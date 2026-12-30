@@ -25,6 +25,7 @@ namespace TurkishSignBuilder.Systems
     /// <summary>
     /// Yerleştir: aktif config'in tabelasını imlecin altındaki yola hizalar veya boş araziye koyar.
     /// Seç / Düzenle: tıklanan tabelayı panele bağlar; paneldeki her değişiklik o tabelayı yeniler, taşınabilir ve silinebilir.
+    /// Yoldan Oku: tıklanan yolun ilerisi okunur; önceki mod ve seçim altta bekler, Esc ile geri gelir.
     /// Yola yalnızca bakar; hiçbir oyun varlığı oluşturmaz veya değiştirmez.
     /// </summary>
     public partial class TurkishSignToolSystem : ToolBaseSystem
@@ -38,6 +39,7 @@ namespace TurkishSignBuilder.Systems
         private const float OcclusionTolerance = 1;
 
         private SignRenderSystem m_RenderSystem;
+        private RoadTopologySystem m_TopologySystem;
         private TurkishSignUISystem m_UISystem;
         private TerrainSystem m_TerrainSystem;
         private CityConfigurationSystem m_CityConfigurationSystem;
@@ -48,6 +50,10 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Araç açıkken Place veya Edit.</summary>
         private SignToolMode m_Mode = SignToolMode.Place;
         private bool m_Moving;
+        private bool m_Reading;
+
+        /// <summary>Okuma modu araç kapalıyken açıldı; bitince araç yine kapanır.</summary>
+        private bool m_ClosesAfterReading;
 
         /// <summary>Panelin, seçili tabelaya en son uygulanmış config'i.</summary>
         private SignConfig m_AppliedConfig;
@@ -71,12 +77,13 @@ namespace TurkishSignBuilder.Systems
 
         private bool IsActive => m_ToolSystem.activeTool == this;
 
-        public SignToolMode Mode => !IsActive ? SignToolMode.None : m_Moving ? SignToolMode.Move : m_Mode;
+        public SignToolMode Mode => !IsActive ? SignToolMode.None : m_Reading ? SignToolMode.Read : m_Moving ? SignToolMode.Move : m_Mode;
 
         protected override void OnCreate()
         {
             base.OnCreate();
             m_RenderSystem = World.GetOrCreateSystemManaged<SignRenderSystem>();
+            m_TopologySystem = World.GetOrCreateSystemManaged<RoadTopologySystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_CityConfigurationSystem = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
         }
@@ -84,6 +91,7 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Place veya Edit aracı açar, None kapatır. Taşıma sürüyorsa iptal olur.</summary>
         public void SetMode(SignToolMode mode)
         {
+            EndReading();
             if (mode == Mode)
                 return;
 
@@ -103,6 +111,49 @@ namespace TurkishSignBuilder.Systems
             m_RenderSystem.Hovered = null;
             m_ToolSystem.activeTool = this;
             Mod.log.Info($"{Mod.LogPrefix} Tool mode: {mode}");
+        }
+
+        /// <summary>Haritadan yol okuma modunu açar; açıksa önceki moda döner. Seçim ve panel değişmez.</summary>
+        public void ToggleReading()
+        {
+            if (m_Reading)
+            {
+                StopReading();
+                return;
+            }
+
+            StopMoving();
+            HidePreview();
+            m_RenderSystem.Hovered = null;
+            m_ClosesAfterReading = !IsActive;
+            m_Reading = true;
+            m_ToolSystem.activeTool = this;
+            Mod.log.Info($"{Mod.LogPrefix} Tool mode: {Mode}");
+        }
+
+        /// <summary>Seçili tabelanın önündeki yolu, tabelayı okuyan sürücünün yönünde okur.</summary>
+        public void ReadRoadOfSelection()
+        {
+            var sign = m_RenderSystem.Selected;
+            if (sign == null)
+                return;
+
+            var site = sign.Placement.Site;
+            m_TopologySystem.ReadNearest(new float3(site.Position.X, site.Position.Y, site.Position.Z), site.Heading + (site.Flipped ? 180 : 0));
+        }
+
+        private void StopReading()
+        {
+            if (m_ClosesAfterReading)
+                SetMode(SignToolMode.None);
+            else
+                EndReading();
+        }
+
+        private void EndReading()
+        {
+            m_Reading = false;
+            m_TopologySystem.Hovered = null;
         }
 
         /// <summary>Seçili tabelaya panelden veya klavyeden istenen işlemi uygular.</summary>
@@ -171,6 +222,7 @@ namespace TurkishSignBuilder.Systems
             // Araç panelden, Esc ile veya başka bir araç seçilerek kapanabilir; hepsi buradan geçer.
             if (m_KeyboardZoomBarrier != null)
                 m_KeyboardZoomBarrier.blocked = false;
+            EndReading();
             StopMoving();
             ReleaseSelection();
             HidePreview();
@@ -219,6 +271,8 @@ namespace TurkishSignBuilder.Systems
 
                 if (cancel)
                     Cancel();
+                else if (m_Reading)
+                    UpdateReading();
                 else if (keyboard != null && keyboard.deleteKey.wasPressedThisFrame)
                     Apply(SelectionAction.Delete);
                 else if (Mode == SignToolMode.Edit)
@@ -238,10 +292,12 @@ namespace TurkishSignBuilder.Systems
 
         private bool IsCursorOverUI => (m_ToolRaycastSystem.raycastFlags & (RaycastFlags.UIDisable | RaycastFlags.DebugDisable)) != 0;
 
-        /// <summary>Sağ Tık / Esc her basışta bir adım geri gider: taşıma, seçim, araç.</summary>
+        /// <summary>Sağ Tık / Esc her basışta bir adım geri gider: yol okuma, taşıma, seçim, araç.</summary>
         private void Cancel()
         {
-            if (m_Moving)
+            if (m_Reading)
+                StopReading();
+            else if (m_Moving)
                 StopMoving();
             else if (m_RenderSystem.Selected != null)
                 Apply(SelectionAction.Release);
@@ -265,6 +321,19 @@ namespace TurkishSignBuilder.Systems
                 m_RenderSystem.PlaceGhost(m_Config);
             else if (m_RenderSystem.MoveSelectedToGhost())
                 StopMoving();
+        }
+
+        private void UpdateReading()
+        {
+            m_TopologySystem.Hovered = null;
+            if (IsCursorOverUI || !GetRaycastResult(out Entity _, out RaycastHit hit)
+                || !RoadReader.TryRead(EntityManager, hit.m_HitEntity, hit.m_HitPosition, m_CityConfigurationSystem.leftHandTraffic, out var road))
+                return;
+
+            var point = new RoadTopologySystem.RoadPoint(road.Edge, road.T, !road.Reversed);
+            m_TopologySystem.Hovered = point;
+            if (applyAction.WasPressedThisFrame())
+                m_TopologySystem.Read(point);
         }
 
         private void UpdateSelection()

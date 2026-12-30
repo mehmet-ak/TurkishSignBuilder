@@ -31,6 +31,7 @@ namespace TurkishSignBuilder.Tools
                 CheckGround();
                 CheckFineTuning();
                 CheckElevated();
+                CheckRoadMarker();
                 var carrier = output != null && args.Length > 2 ? args[2] + "_" : string.Empty;
                 foreach (var scenario in CreateScenarios())
                     CheckModel(scenario, scenario.Name.StartsWith(carrier) ? output : null);
@@ -735,6 +736,54 @@ namespace TurkishSignBuilder.Tools
             var flipped = arm.Mirrored();
             Report("flipping keeps the pole in place and turns the arm", Near(flipped.Posts[0], -arm.Posts[0]) && Near(flipped.FaceCenter, -arm.FaceCenter) && flipped.Mirrored().Equals(arm));
             Report("ground drop is stepped", arm.WithGroundDrop(1.1f).Equals(arm.WithGroundDrop(1.4f)) && Near(arm.WithGroundDrop(1.1f).FoundationDepth, 2.3f) && arm.WithGroundDrop(-3).Equals(arm));
+        }
+
+        /// <summary>Yoldan Oku işareti: her köşe yolun üstünde, eğime paralel ve yukarı bakan yüzde olmalı.</summary>
+        private static void CheckRoadMarker()
+        {
+            Console.WriteLine("Road marker:");
+            Vec3 On(Vec3[] p, float t) => p[0] * ((1 - t) * (1 - t) * (1 - t)) + p[1] * (3 * (1 - t) * (1 - t) * t) + p[2] * (3 * (1 - t) * t * t) + p[3] * (t * t * t);
+            foreach (var (name, p) in new[]
+            {
+                ("flat viaduct", new[] { new Vec3(0, 20, 0), new Vec3(0, 20, 30), new Vec3(0, 20, 60), new Vec3(0, 20, 90) }),
+                ("12% ramp", new[] { new Vec3(5, 0, 5), new Vec3(25, 3.4f, 25), new Vec3(45, 6.8f, 45), new Vec3(65, 10.2f, 65) }),
+                ("curved crest", new[] { new Vec3(0, 10, 0), new Vec3(0, 14, 35), new Vec3(20, 14, 60), new Vec3(55, 10, 70) }),
+                ("short segment", new[] { new Vec3(0, 8, 0), new Vec3(0, 8.2f, 2), new Vec3(0, 8.4f, 4), new Vec3(0, 8.6f, 6) }),
+            })
+            {
+                foreach (var t in new[] { 0f, 0.4f, 1f })
+                {
+                    foreach (var forward in new[] { true, false })
+                    {
+                        var mesh = RoadMarkerMesh.Create(p[0], p[1], p[2], p[3], t, forward);
+                        var origin = On(p, t);
+                        // Eğri iki ucunda düz uzatılır; her köşenin eğriye göre yüksekliği en yakın noktadan ölçülür.
+                        var road = Enumerable.Range(0, 2001).Select(i => On(p, i / 2000f)).ToList();
+                        Vec3 startSlope = (p[1] - p[0]).Normalized, endSlope = (p[3] - p[2]).Normalized;
+                        for (var i = 1; i <= 200; i++)
+                        {
+                            road.Add(p[0] - startSlope * (i * 0.1f));
+                            road.Add(p[3] + endSlope * (i * 0.1f));
+                        }
+
+                        float Height(Vec3 v)
+                        {
+                            var world = v + origin;
+                            var nearest = road.OrderBy(r => (r.X - world.X) * (r.X - world.X) + (r.Z - world.Z) * (r.Z - world.Z)).First();
+                            return world.Y - nearest.Y;
+                        }
+
+                        var heights = mesh.Positions.Select(Height).ToList();
+                        Check(name, $"t={t} {(forward ? "forward" : "backward")}: stays {heights.Min():0.00}-{heights.Max():0.00} m above the road", heights.Min() > 0.1f && heights.Max() < 0.25f);
+                        Check(name, "every face looks up", mesh.Normals.All(n => IsFinite(n) && n.Y > 0.95f) && mesh.Positions.All(IsFinite));
+                        var tangent = t == 0 ? p[1] - p[0] : t == 1 ? p[3] - p[2] : On(p, t + 0.01f) - On(p, t - 0.01f);
+                        var tip = mesh.Positions.OrderByDescending(v => v.X * v.X + v.Z * v.Z).First();
+                        Check(name, "the arrow points in the driving direction", Vec3.Dot(tip, tangent * (forward ? 1 : -1)) > 0 && tip.Length > 12 && tip.Length < 17);
+                    }
+                }
+            }
+
+            Report("ring and arrow follow viaducts, ramps, crests and short segments", s_Failures == 0);
         }
 
         /// <summary>Baytlardan UV'ye uçtan uca: ekranda üstte görünen, 2D çizimin üst satırı olmalı.</summary>

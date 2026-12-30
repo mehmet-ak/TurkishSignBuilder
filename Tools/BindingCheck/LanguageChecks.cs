@@ -56,6 +56,7 @@ namespace TurkishSignBuilder.Tools
             Expect("the default draft is a blue D.100 sign", "\"theme\":\"StateRoadBlue\",\"template\":\"DistanceKm\",\"laneCount\":2,\"roadCode\":\"D.100\",\"destinations\":[\"Ankara 190\",\"İstanbul 262\"]");
             Check("panel, tabs, tool and selection are reset", Value("panelVisible").Equals(false) && Value("activePanel").Equals(0) && Value("activeBlock").Equals(0)
                 && Value("toolMode").Equals("None") && Value("placedCount").Equals(0) && Value("canUndo").Equals(false) && Value("hasSelection").Equals(false));
+            Check("the road report of the old city is gone", s_Report != null && Value("roadReport") == null);
             Check("the language survives the reset", Value("language").Equals("Turkish"));
             Trigger("setPanelVisible", true);
             Check("the preview is drawn again", ((string)Value("previewImage")).StartsWith("data:image/png;base64,"));
