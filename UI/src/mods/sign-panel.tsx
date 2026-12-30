@@ -33,6 +33,7 @@ import { SettlementFields, StructureFields } from "./name-signs";
 import { PanelFields, PanelTabs } from "./lane-panels";
 import { PlacementBar } from "./placement-bar";
 import { PresetList } from "./preset-list";
+import { RoadReportCard } from "./road-report";
 import styles from "./sign-panel.module.scss";
 import { TextField } from "./text-field";
 
@@ -165,6 +166,7 @@ export const SignPanel = () => {
 
     return (
         <Portal>
+            <RoadReportCard />
             <Panel
                 draggable
                 initialPosition={{ x: 0.02, y: 0.06 }}

@@ -66,10 +66,15 @@ namespace TurkishSignBuilder.Tools
             foreach (var name in new[] { "persistentDataPath", "dataPath", "temporaryCachePath", "streamingAssetsPath", "consoleLogPath" })
                 mono_add_internal_call("UnityEngine.Application::get_" + name, (delegate* unmanaged<IntPtr>)&GetPath);
             mono_add_internal_call("UnityEngine.Application::get_platform", (delegate* unmanaged<int>)&GetPlatform);
+            // Unity'nin varlık fabrikası; nesne üretilmez. Karşılığı verilmezse Mono, kurulum bozukmuş gibi uyarı yazar.
+            mono_add_internal_call("UnityEngine.ScriptableObject::CreateScriptableObjectInstanceFromType", (delegate* unmanaged<IntPtr, byte, IntPtr>)&CreateNothing);
         }
 
         [UnmanagedCallersOnly]
         private static IntPtr GetPath() => mono_string_new_wrapper(Path.Combine(Path.GetTempPath(), "TurkishSignBuilder.MonoCheck").Replace('\\', '/'));
+
+        [UnmanagedCallersOnly]
+        private static IntPtr CreateNothing(IntPtr type, byte applyDefaults) => IntPtr.Zero;
 
         /// <summary>RuntimePlatform.WindowsPlayer</summary>
         [UnmanagedCallersOnly]

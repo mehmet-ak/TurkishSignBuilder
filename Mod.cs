@@ -33,6 +33,7 @@ namespace TurkishSignBuilder
             // Hiçbir evrede güncellenmez; oyun serileştirilecek sistemleri dünyadaki tüm sistemler arasından bulur.
             updateSystem.World.GetOrCreateSystemManaged<SignSaveSystem>();
             updateSystem.UpdateAt<SignRenderSystem>(SystemUpdatePhase.Rendering);
+            updateSystem.UpdateAt<RoadTopologySystem>(SystemUpdatePhase.Rendering);
             updateSystem.UpdateAt<TurkishSignToolSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<TurkishSignUISystem>(SystemUpdatePhase.UIUpdate);
         }

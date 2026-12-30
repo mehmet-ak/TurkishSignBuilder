@@ -1,9 +1,12 @@
+import classNames from "classnames";
 import { useValue } from "cs2/api";
+import { Tooltip } from "cs2/ui";
 import {
     canUndo$,
     clearPlacements,
     hasSelection$,
     placedCount$,
+    readRoad,
     SelectionAction,
     selectionAction,
     setToolMode,
@@ -22,6 +25,8 @@ const getHint = (strings: Strings, mode: ToolMode, hasSelection: boolean) => {
             return strings.placeHint;
         case "Move":
             return strings.moveHint;
+        case "Read":
+            return strings.readHint;
         case "Edit":
             return hasSelection ? strings.editHint : strings.selectHint;
         default:
@@ -47,6 +52,26 @@ const SelectionBar = ({ moving }: { moving: boolean }) => {
                 <Action label={strings.delete} onSelect={apply("Delete")} />
                 <Action label={strings.release} onSelect={apply("Release")} />
             </div>
+        </div>
+    );
+};
+
+/** Önündeki yolu inceleme düğmeleri; sonuç ayrı kartta açılır. */
+const ReadBar = ({ reading, hasSelection }: { reading: boolean; hasSelection: boolean }) => {
+    const strings = useStrings();
+
+    return (
+        <div className={classNames(styles.options, styles.readBar)}>
+            <Tooltip tooltip={strings.readRoadTooltip}>
+                <div className={styles.readAction}>
+                    <Action label={strings.readRoad} selected={reading} onSelect={() => readRoad("Pick")} />
+                </div>
+            </Tooltip>
+            <Tooltip tooltip={strings.readFromSignTooltip}>
+                <div className={styles.readAction}>
+                    <Action label={strings.readFromSign} disabled={!hasSelection} onSelect={() => readRoad("FromSign")} />
+                </div>
+            </Tooltip>
         </div>
     );
 };
@@ -84,6 +109,7 @@ export const PlacementBar = () => {
                 <Action label={strings.undo} disabled={!canUndo} onSelect={undoPlacement} />
                 <ConfirmAction label={strings.clearAll} disabled={count === 0} onConfirm={clearPlacements} />
             </div>
+            <ReadBar reading={mode === "Read"} hasSelection={hasSelection} />
             <div className={styles.placementStatus}>
                 <div className={styles.hint}>{getHint(strings, mode, hasSelection)}</div>
                 <div className={styles.hint}>{strings.signCount(count)}</div>

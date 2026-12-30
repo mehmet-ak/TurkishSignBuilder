@@ -1,9 +1,9 @@
 import { useValue } from "cs2/api";
 import { Language, language$ } from "bindings";
 import { en } from "./en";
-import { Strings, tr } from "./tr";
+import { DecisionLabel, Strings, tr } from "./tr";
 
-export type { Strings };
+export type { DecisionLabel, Strings };
 
 const DICTIONARIES: Record<Language, Strings> = { English: en, Turkish: tr };
 
