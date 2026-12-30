@@ -233,6 +233,7 @@ namespace TurkishSignBuilder.Topology
         {
             var visited = new HashSet<RoadStep> { first };
             var named = first.Edge;
+            var isAsset = first.Has(RoadEdgeFlags.BridgeAsset);
             for (var step = first; visited.Count < m_Query.MaxEdges;)
             {
                 var from = step;
@@ -244,13 +245,14 @@ namespace TurkishSignBuilder.Topology
                 if (next.Edge == null || !visited.Add(next))
                     break;
                 length += next.Edge.Length;
+                isAsset |= next.Has(RoadEdgeFlags.BridgeAsset);
                 named = string.IsNullOrEmpty(named.StructureName) ? next.Edge : named;
                 step = next;
             }
 
             var isNamed = !string.IsNullOrEmpty(named.StructureName);
             Add(new RoadDestination(first.Structure == RoadEdgeFlags.Tunnel ? DestinationKind.Tunnel : DestinationKind.Bridge,
-                isNamed ? named.StructureName : null, distance, first.Edge.Id, length, isCustomName: isNamed && named.IsCustomName));
+                isNamed ? named.StructureName : null, distance, first.Edge.Id, length, isCustomName: isNamed && named.IsCustomName, isBridgeAsset: isAsset));
         }
 
         /// <summary>Art arda gelen, ikisinin de adı varsa aynı adı taşıyan tünel veya köprü parçaları tek yapıdır.</summary>

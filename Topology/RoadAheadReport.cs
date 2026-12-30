@@ -110,13 +110,16 @@ namespace TurkishSignBuilder.Topology
         /// </summary>
         public bool IsLanding { get; }
 
+        /// <summary>Köprünün en az bir parçası oyunun gerçek köprü nesnesi; değilse yalnızca yükseltilmiş yoldur.</summary>
+        public bool IsBridgeAsset { get; }
+
         /// <summary>Aynı hedefe başka bir çıkış kolundan daha kısa yoldan gidilmiyor.</summary>
         public bool IsShortest { get; internal set; } = true;
 
         /// <summary>Hedefin bulunduğu düğüm (dış bağlantı) veya kenar (diğerleri).</summary>
         public int SourceId { get; }
 
-        public RoadDestination(DestinationKind kind, string name, float distance, int sourceId, float length = 0, bool isHighway = false, bool isCustomName = false, bool isLanding = false)
+        public RoadDestination(DestinationKind kind, string name, float distance, int sourceId, float length = 0, bool isHighway = false, bool isCustomName = false, bool isLanding = false, bool isBridgeAsset = false)
         {
             Kind = kind;
             Name = name;
@@ -126,6 +129,7 @@ namespace TurkishSignBuilder.Topology
             IsHighway = isHighway;
             IsCustomName = isCustomName;
             IsLanding = isLanding;
+            IsBridgeAsset = isBridgeAsset;
         }
 
         /// <summary>Aynı hedefi anlatan kayıtlarda aynıdır.</summary>

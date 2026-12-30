@@ -22,6 +22,9 @@ namespace TurkishSignBuilder.Topology
 
         /// <summary>İki gidiş yönü refüjle ayrılmış.</summary>
         Divided = 16,
+
+        /// <summary>Oyunun gerçek köprü nesnesi. Yalnızca yükseltilmiş çizilen yol <see cref="Bridge"/>'dir ama bu değildir.</summary>
+        BridgeAsset = 32,
     }
 
     internal sealed class RoadNode
