@@ -13,6 +13,9 @@ namespace TurkishSignBuilder.Systems
 
         /// <summary>Tıklanan yol okunur. Önceki mod altta bekler; UI'dan RoadReadAction.Pick ile istenir.</summary>
         Read,
+
+        /// <summary>Akıllı Öneri: tıklanan yolun ilerisine uygun levha önerilir.</summary>
+        AutoSign,
     }
 
     /// <summary>Seçili tabelaya uygulanan işlemler.</summary>

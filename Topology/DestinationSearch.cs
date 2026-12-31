@@ -100,7 +100,7 @@ namespace TurkishSignBuilder.Topology
                 }
 
                 var node = m_Graph.GetNode(label.Step.EndNode);
-                if (Arrive(node, distance))
+                if (Arrive(node, distance, label.Step))
                     continue;
                 if (node.IsBoundary)
                 {
@@ -151,7 +151,7 @@ namespace TurkishSignBuilder.Topology
                     continue;
                 var node = m_Graph.GetNode(step.EndNode);
                 missing -= node.IsOutsideConnection && !m_OutsideNodes.Contains(node.Id) ? 1 : 0;
-                if (Arrive(node, item.End))
+                if (Arrive(node, item.End, step))
                     continue;
                 foreach (var next in m_Graph.GetNext(step, uTurns: false).Where(s => s.IsBackbone && !m_Settled.Contains(s) && !done.Contains(s)))
                     Push(item.End + next.Edge.Length, next);
@@ -210,13 +210,15 @@ namespace TurkishSignBuilder.Topology
         }
 
         /// <summary>Düğüme varıldı.</summary>
+        /// <param name="by">Düğüme gelen kenar; şehir dışına otoyolla mı çıkıldığını belirler.</param>
         /// <returns>Düğüm şehrin dışına çıkıyor; daha ilerisi yok.</returns>
-        public bool Arrive(RoadNode node, float distance)
+        public bool Arrive(RoadNode node, float distance, RoadStep by)
         {
             if (!node.IsOutsideConnection)
                 return false;
             m_OutsideNodes.Add(node.Id);
-            Add(new RoadDestination(DestinationKind.OutsideConnection, string.IsNullOrEmpty(node.OutsideName) ? null : node.OutsideName, distance, node.Id, isCustomName: node.IsCustomName));
+            Add(new RoadDestination(DestinationKind.OutsideConnection, string.IsNullOrEmpty(node.OutsideName) ? null : node.OutsideName, distance, node.Id,
+                isHighway: by.Has(RoadEdgeFlags.Highway), isCustomName: node.IsCustomName));
             return true;
         }
 
@@ -255,11 +257,16 @@ namespace TurkishSignBuilder.Topology
                 isNamed ? named.StructureName : null, distance, first.Edge.Id, length, isCustomName: isNamed && named.IsCustomName, isBridgeAsset: isAsset));
         }
 
-        /// <summary>Art arda gelen, ikisinin de adı varsa aynı adı taşıyan tünel veya köprü parçaları tek yapıdır.</summary>
+        /// <summary>
+        /// Art arda gelen, ikisinin de adı varsa aynı adı taşıyan tünel veya köprü parçaları tek yapıdır. Yükseltilmiş yoldan
+        /// oyunun gerçek köprüsüne geçiş ise yeni bir yapıdır; yoksa viyadükteki sürücü köprünün zaten üstünde sayılırdı.
+        /// </summary>
         private static bool IsSameStructure(RoadStep a, RoadStep b)
         {
-            return a.Structure != RoadEdgeFlags.None && a.Structure == b.Structure
-                && (string.IsNullOrEmpty(a.Edge.StructureName) || string.IsNullOrEmpty(b.Edge.StructureName) || a.Edge.StructureName == b.Edge.StructureName);
+            if (a.Structure == RoadEdgeFlags.None || a.Structure != b.Structure)
+                return false;
+            var isNamed = !string.IsNullOrEmpty(a.Edge.StructureName) && !string.IsNullOrEmpty(b.Edge.StructureName);
+            return isNamed ? a.Edge.StructureName == b.Edge.StructureName : a.Has(RoadEdgeFlags.BridgeAsset) == b.Has(RoadEdgeFlags.BridgeAsset);
         }
 
         /// <summary>Sıra tümüyle içerikten gelir: eşit mesafelerde sonuç, kenarların eklenme sırasına bağlı kalmaz.</summary>

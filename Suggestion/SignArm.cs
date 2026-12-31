@@ -11,6 +11,9 @@ namespace TurkishSignBuilder.Suggestion
     {
         private readonly List<RoadExit> m_Exits;
 
+        /// <summary>Tabelanın durduğu yolun adı.</summary>
+        private readonly string m_RoadName;
+
         public ArrowType Arrow { get; }
 
         /// <summary>Şeritler değiştirilmeden sürülünce devam edilen yön.</summary>
@@ -30,9 +33,10 @@ namespace TurkishSignBuilder.Suggestion
         /// <summary>Kolun güven puanındaki değeri: en iyi hedefi. Boş kolun değeri yoktur.</summary>
         public float Quality => Targets.Count > 0 ? Targets.Max(t => t.Quality) : RoadCodes.Count > 0 ? 0.6f : 0;
 
-        private SignArm(ArrowType arrow, List<RoadExit> exits)
+        private SignArm(ArrowType arrow, List<RoadExit> exits, string roadName)
         {
             Arrow = arrow;
+            m_RoadName = roadName;
             m_Exits = exits;
             RoadCodes = exits.SelectMany(e => Suggestion.RoadCodes.Parse(e.RoadName).Codes).Distinct().ToList();
 
@@ -48,9 +52,19 @@ namespace TurkishSignBuilder.Suggestion
             var isHighwayDiverge = report.Decision == DecisionKind.Diverge && report.Road.Has(RoadEdgeFlags.Highway);
             var main = exits.FindIndex(e => e.Role == ExitRole.Mainline);
             var arms = exits.Select((e, i) => (Exit: e, Arrow: isHighwayDiverge ? GetDivergeArrow(i, main, exits.Count) : GetTurnArrow(e.Direction)))
-                .GroupBy(e => e.Arrow).Select(g => new SignArm(g.Key, g.Select(e => e.Exit).ToList())).ToList();
+                .GroupBy(e => e.Arrow).Select(g => new SignArm(g.Key, g.Select(e => e.Exit).ToList(), report.Road.Edge.RoadName)).ToList();
             RemoveRepeats(arms);
+            arms.ForEach(a => a.NameEmpty());
             return arms;
+        }
+
+        /// <summary>
+        /// Yazacak hedefi kalmayan kol yolunun adıyla durur. Levhadan düşseydi sürücü, yasal bir dönüşün hiç olmadığını sanırdı.
+        /// </summary>
+        private void NameEmpty()
+        {
+            if (!HasContent)
+                Targets = m_Exits.Select(SignTarget.CreateRoad).Where(t => t != null).GroupBy(t => t.Name).Select(g => g.First()).ToList();
         }
 
         /// <summary>
@@ -84,6 +98,9 @@ namespace TurkishSignBuilder.Suggestion
             foreach (var arm in arms)
                 arm.Targets = arm.Targets.Where(t => best[t.Name] == t).ToList();
         }
+
+        /// <summary>Hedef, sürücünün üzerinde bulunduğu yolun kendisi; sınıfı da levhanın zeminidir.</summary>
+        public bool IsOwnRoad(SignTarget target) => target.Name == m_RoadName;
 
         private float Turn => m_Exits.Min(e => Math.Abs(e.Angle));
 

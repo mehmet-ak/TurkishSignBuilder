@@ -35,6 +35,9 @@ namespace TurkishSignBuilder.Suggestion
         public IReadOnlyList<string> Codes { get; }
         public float Distance { get; }
 
+        /// <summary>Yolun kendisi otoyol veya şehirden otoyolla çıkılıyor.</summary>
+        public bool IsHighway { get; }
+
         /// <summary>Güven puanındaki değeri, 0-1.</summary>
         public float Quality => s_Quality[(int)Rank];
 
@@ -49,6 +52,14 @@ namespace TurkishSignBuilder.Suggestion
             Codes = codes.Codes ?? new string[0];
             Text = codes.Text ?? RoadCodes.ToSignText(source.Name);
             Distance = source.Distance;
+            IsHighway = source.IsHighway;
+        }
+
+        /// <summary>Kolun kendi yolu. Rapordaki hedeflerde bulunmasa da (sürücü o yolda veya liste dolu) yön olarak yazılabilir.</summary>
+        public static SignTarget CreateRoad(RoadExit exit)
+        {
+            var name = exit.RoadName ?? exit.Step.Edge.StructureName;
+            return Create(new RoadDestination(DestinationKind.NamedRoad, name, exit.Distance, exit.Step.Edge.Id, isHighway: exit.IsHighway, isCustomName: exit.Step.Edge.IsCustomName));
         }
 
         /// <summary>Levhaya yazılamayacak hedefte null.</summary>

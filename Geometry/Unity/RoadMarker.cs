@@ -11,7 +11,7 @@ namespace TurkishSignBuilder.Geometry.Unity
 
         /// <summary>Yalnızca içinde bulunulan kare için çizer; her karede çağrılmalıdır.</summary>
         /// <param name="position">Eğrinin t noktası.</param>
-        public void Draw((Vec3 A, Vec3 B, Vec3 C, Vec3 D, float T, bool Forward) curve, Vector3 position, Material material)
+        public void Draw((Vec3 A, Vec3 B, Vec3 C, Vec3 D, float T, bool Forward) curve, Vector3 position, Material material, MaterialPropertyBlock properties)
         {
             if (m_Mesh == null || !m_Key.Equals(curve))
             {
@@ -20,7 +20,7 @@ namespace TurkishSignBuilder.Geometry.Unity
                 m_Key = curve;
             }
 
-            Graphics.DrawMesh(m_Mesh, Matrix4x4.Translate(position), material, 0, null, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.BlendProbes);
+            Graphics.DrawMesh(m_Mesh, Matrix4x4.Translate(position), material, 0, null, 0, properties, ShadowCastingMode.Off, false, null, LightProbeUsage.BlendProbes);
         }
 
         public void Destroy()

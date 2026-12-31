@@ -25,8 +25,8 @@ namespace TurkishSignBuilder.Geometry
         /// <summary>Çevrilmemiş levhayı okuyan sürücünün gidiş yönü, Y ekseni etrafında derece.</summary>
         public float Heading { get; }
 
-        /// <summary>Köprü, viyadük veya köprülü rampa üstünde.</summary>
-        public bool IsElevated => Road != null && Road.Surface.IsElevated;
+        /// <summary>Ayaklar yolun içinde durur (<see cref="RoadSurface.IsConfined"/>).</summary>
+        public bool IsConfined => Road != null && Road.Surface.IsConfined;
 
         /// <summary>Tabliye altındaki arazinin en az bu kadar aşağıda olduğu yol, oyun öyle işaretlemese de yükseltilmiştir (metre).</summary>
         public const float ElevatedHeight = 1;
@@ -56,7 +56,7 @@ namespace TurkishSignBuilder.Geometry
         {
             const float inset = 0.5f;
 
-            if (Road == null || IsElevated || groundHeight == null)
+            if (Road == null || IsConfined || groundHeight == null)
                 return this;
 
             var radians = Heading * Math.PI / 180;

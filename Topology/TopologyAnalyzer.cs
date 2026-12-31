@@ -117,7 +117,7 @@ namespace TurkishSignBuilder.Topology
                 report.DecisionDistance = Math.Min(at.Distance, query.MaxDistance);
                 if (at.Distance > query.MaxDistance)
                     return Stop(DecisionKind.None, RoadAheadFlags.DecisionOutOfRange);
-                if (ahead.Arrive(node, at.Distance))
+                if (ahead.Arrive(node, at.Distance, at.Step))
                     return Stop(DecisionKind.OutsideConnection);
                 if (node.IsBoundary)
                     return Stop(DecisionKind.None, RoadAheadFlags.DecisionOutOfRange);

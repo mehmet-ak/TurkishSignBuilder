@@ -41,7 +41,7 @@ namespace TurkishSignBuilder.Tools
 
                     if (!elevated)
                         Program.Check("the letters are readable", placement.Structure.Scale >= (input.Report.Road.Has(RoadEdgeFlags.Highway) ? SignLegibility.MinHighwayLetter : SignLegibility.MinStreetLetter), $"{placement}, {config}");
-                    if (elevated && !input.RoadProfile.Surface.IsElevated)
+                    if (elevated && !input.RoadProfile.Surface.IsConfined)
                         Program.Check("an elevated road gets the compact footing by itself", placement.Structure.IsCompact, placement);
                 }
             }

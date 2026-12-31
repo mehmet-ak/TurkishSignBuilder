@@ -56,16 +56,16 @@ namespace TurkishSignBuilder.Geometry
 
             // Yol kenarı levhası yarma şevine gömülmesin; yol üstü levhalarda gabari yol yüzeyinden ölçülür.
             var level = position.Y;
-            if (!site.IsElevated && (config.Carrier == CarrierType.TwinPost || config.Carrier == CarrierType.SinglePost))
+            if (!site.IsConfined && (config.Carrier == CarrierType.TwinPost || config.Carrier == CarrierType.SinglePost))
                 level = Math.Max(level, highest);
             level += config.HeightOffset / 100f;
 
             var structure = result.Structure;
             if (structure.Posts.Count == 0)
                 structure = structure.WithGroundDrop(0); // Köprü montajının kaidesi yoktur; yüksekliği mesh'ini değiştirmez.
-            else if (config.FootingMode == FootingMode.ExtendToGround || config.FootingMode == FootingMode.Auto && !site.IsElevated)
+            else if (config.FootingMode == FootingMode.ExtendToGround || config.FootingMode == FootingMode.Auto && !site.IsConfined)
                 structure = structure.WithGroundDrop(level - lowest);
-            else if (site.IsElevated)
+            else if (site.IsConfined)
                 structure = structure.WithCompactFooting(config.HeightOffset / 100f - GetDeckLevel(site, config, structure), onDeck: true);
             else
                 structure = structure.WithCompactFooting(level - lowest, onDeck: false);

@@ -48,6 +48,7 @@ namespace TurkishSignBuilder.Systems
         private RoadPoint? m_Read;
         private readonly RoadMarker m_ReadMarker = new RoadMarker();
         private readonly RoadMarker m_HoverMarker = new RoadMarker();
+        private readonly RoadMarker m_PinnedMarker = new RoadMarker();
 
         /// <summary>Yol üzerinde bir nokta ve gidiş yönü.</summary>
         internal readonly struct RoadPoint
@@ -68,11 +69,24 @@ namespace TurkishSignBuilder.Systems
             public RoadPoint Reversed() => new RoadPoint(Edge, T, !Forward);
         }
 
+        /// <summary>Bir noktanın önündeki yolun okunmuş ve çözülmüş hali.</summary>
+        internal sealed class RoadAnalysis
+        {
+            public RoadGraphReader Reader;
+            public GraphQuery Query;
+            public RoadGraph Graph;
+            public RoadAheadReport Report;
+            public double ReadMs, AnalysisMs;
+        }
+
         /// <summary>Son okuma; yoksa null.</summary>
         internal RoadReading Reading { get; private set; }
 
         /// <summary>Okuma modunda imlecin altındaki nokta.</summary>
         internal RoadPoint? Hovered { get; set; }
+
+        /// <summary>Akıllı Öneri'nin son tıklanan noktası.</summary>
+        internal RoadPoint? Pinned { get; set; }
 
         /// <summary>Sonucun gösterildiği panel açık; kapalıyken sahnede işaret kalmaz.</summary>
         internal bool IsShown { get; set; }
@@ -94,34 +108,43 @@ namespace TurkishSignBuilder.Systems
             Clear();
             try
             {
-                if (!RoadGraphReader.IsRoad(EntityManager, point.Edge))
-                {
-                    Mod.log.Warn($"{Mod.LogPrefix} Road topology: the road no longer exists");
+                var analysis = Analyze(point);
+                if (analysis == null)
                     return;
-                }
 
-                var watch = Stopwatch.StartNew();
-                var reader = new RoadGraphReader(EntityManager, m_NameSystem, m_PrefabSystem, point.Edge);
-                var fraction = RoadGraphReader.ToLengthFraction(EntityManager.GetComponentData<Curve>(point.Edge), point.T);
-                var query = new GraphQuery(point.Edge.Index, fraction, point.Forward)
-                {
-                    MaxDistance = MaxDistance, MaxEdges = MaxEdges, BackboneMaxDistance = BackboneMaxDistance,
-                    HighwayMaxEdges = HighwayMaxEdges, ArterialMaxEdges = ArterialMaxEdges,
-                };
-                var graph = RoadGraphBuilder.Build(reader, query);
-                var readMs = watch.Elapsed.TotalMilliseconds;
-                watch.Restart();
-                var report = TopologyAnalyzer.Analyze(graph, query);
-                var analysisMs = watch.Elapsed.TotalMilliseconds;
-
-                Reading = new RoadReading(report, m_CityConfigurationSystem.leftHandTraffic);
+                Reading = new RoadReading(analysis.Report, m_CityConfigurationSystem.leftHandTraffic);
                 m_Read = point;
-                Mod.log.Info(reader.Describe(graph, report, readMs, analysisMs));
+                Mod.log.Info(analysis.Reader.Describe(analysis.Graph, analysis.Report, analysis.ReadMs, analysis.AnalysisMs));
             }
             catch (Exception exception)
             {
                 Mod.log.Error(exception, $"{Mod.LogPrefix} Road topology could not be read at edge {point.Edge.Index}");
             }
+        }
+
+        /// <summary>Ağı bir kez okuyup çözer; paneldeki sonucu değiştirmez.</summary>
+        /// <returns>Yol artık yoksa null.</returns>
+        internal RoadAnalysis Analyze(RoadPoint point)
+        {
+            if (!RoadGraphReader.IsRoad(EntityManager, point.Edge))
+            {
+                Mod.log.Warn($"{Mod.LogPrefix} Road topology: the road no longer exists");
+                return null;
+            }
+
+            var watch = Stopwatch.StartNew();
+            var reader = new RoadGraphReader(EntityManager, m_NameSystem, m_PrefabSystem, point.Edge);
+            var fraction = RoadGraphReader.ToLengthFraction(EntityManager.GetComponentData<Curve>(point.Edge), point.T);
+            var query = new GraphQuery(point.Edge.Index, fraction, point.Forward)
+            {
+                MaxDistance = MaxDistance, MaxEdges = MaxEdges, BackboneMaxDistance = BackboneMaxDistance,
+                HighwayMaxEdges = HighwayMaxEdges, ArterialMaxEdges = ArterialMaxEdges,
+            };
+            var graph = RoadGraphBuilder.Build(reader, query);
+            var readMs = watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
+            var report = TopologyAnalyzer.Analyze(graph, query);
+            return new RoadAnalysis { Reader = reader, Query = query, Graph = graph, Report = report, ReadMs = readMs, AnalysisMs = watch.Elapsed.TotalMilliseconds };
         }
 
         /// <summary>Verilen noktaya en yakın yolu, sürücünün gidiş yönünde okur.</summary>
@@ -191,14 +214,16 @@ namespace TurkishSignBuilder.Systems
 
         protected override void OnUpdate()
         {
-            if (!IsShown || (!m_Read.HasValue && !Hovered.HasValue))
+            if (!IsShown || (!m_Read.HasValue && !Hovered.HasValue && !Pinned.HasValue))
                 return;
 
             // İkisi aynı noktadaysa üst üste binmesin; imleçteki önceliklidir.
             var materials = m_RenderSystem.GetMaterials();
             if (Hovered.HasValue)
                 DrawMarker(m_HoverMarker, Hovered.Value, materials.RoadHover);
-            if (m_Read.HasValue && !m_Read.Equals(Hovered))
+            if (Pinned.HasValue && !Pinned.Equals(Hovered))
+                DrawMarker(m_PinnedMarker, Pinned.Value, materials.RoadRead);
+            if (m_Read.HasValue && !m_Read.Equals(Hovered) && !m_Read.Equals(Pinned))
                 DrawMarker(m_ReadMarker, m_Read.Value, materials.RoadRead);
         }
 
@@ -208,7 +233,7 @@ namespace TurkishSignBuilder.Systems
             if (!RoadGraphReader.IsRoad(EntityManager, point.Edge))
                 return;
             var curve = EntityManager.GetComponentData<Curve>(point.Edge).m_Bezier;
-            marker.Draw((ToVec3(curve.a), ToVec3(curve.b), ToVec3(curve.c), ToVec3(curve.d), point.T, point.Forward), MathUtils.Position(curve, point.T), material);
+            marker.Draw((ToVec3(curve.a), ToVec3(curve.b), ToVec3(curve.c), ToVec3(curve.d), point.T, point.Forward), MathUtils.Position(curve, point.T), material, m_RenderSystem.GetMaterials().NoTint);
         }
 
         private static Vec3 ToVec3(float3 v) => new Vec3(v.x, v.y, v.z);
@@ -218,12 +243,14 @@ namespace TurkishSignBuilder.Systems
             base.OnGamePreload(purpose, mode);
             Clear();
             Hovered = null;
+            Pinned = null;
         }
 
         protected override void OnDestroy()
         {
             m_ReadMarker.Destroy();
             m_HoverMarker.Destroy();
+            m_PinnedMarker.Destroy();
             base.OnDestroy();
         }
     }

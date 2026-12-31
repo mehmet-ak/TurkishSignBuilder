@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TurkishSignBuilder.Domain;
 using TurkishSignBuilder.Geometry;
+using TurkishSignBuilder.Rendering;
 using TurkishSignBuilder.Suggestion;
 using TurkishSignBuilder.Topology;
 using static TurkishSignBuilder.Tools.TestReport;
@@ -22,6 +23,12 @@ namespace TurkishSignBuilder.Tools
             UrbanJunction();
             MixedJunction();
             StateRoadJunction();
+            ColourMatrix();
+            KeptArms();
+            ViaductToBridge();
+            SoundBarriers();
+            ZonedStreets();
+            MotorwayColours();
             Roundabout();
             Tunnels();
             Bridges();
@@ -62,7 +69,7 @@ namespace TurkishSignBuilder.Tools
             Title("1. Highway exit in 90 m");
             var result = Ask(CreateExitCity(), 1 - 90f / 600, OneWay(3));
             Is("two panels on a green gantry", Matches(result, SignTemplate.LaneOverhead, RoadTheme.HighwayGreen, CarrierType.FullGantry), result);
-            Is("mainline on the left, exit on the right, over the three lanes", Panels(result) == "DownLane x2 [O-4] Ankara | ExitRight x1 Kadıköy, Bağdat Caddesi", Panels(result));
+            Is("mainline on the left, exit on the right, over the three lanes", Panels(result) == "DownLane x2 [O-4] Ankara | ExitRight x1 <UrbanWhite> Kadıköy, Bağdat Caddesi", Panels(result));
         }
 
         private static void HighwayExitFar()
@@ -70,7 +77,8 @@ namespace TurkishSignBuilder.Tools
             Title("2. Highway exit in 450 m");
             var result = Ask(CreateExitCity(), 0.25f, OneWay(3));
             Is("roadside advance sign", Matches(result, SignTemplate.ExitDiverge, RoadTheme.HighwayGreen, CarrierType.TwinPost), result);
-            Is("the distance is rounded to 500 m and only the exit is named", result.SuggestedConfig?.ExitDistance == "500 m" && Rows(result) == "Kadıköy, Bağdat Caddesi", result.SuggestedConfig);
+            Is("the distance is rounded to 500 m and only the exit is named", result.SuggestedConfig?.ExitDistance == "500 m" && result.SuggestedConfig.SubBoxTheme == RoadTheme.UrbanWhite
+                && string.Join(", ", result.SuggestedConfig.SubPanelDestinations) == "Kadıköy, Bağdat Caddesi" && Rows(result) == "", result.SuggestedConfig);
             Is("300 m further it says 300 m", Ask(CreateExitCity(), 1 - 290f / 600, OneWay(3)).SuggestedConfig?.ExitDistance == "300 m", "290 m");
         }
 
@@ -78,7 +86,7 @@ namespace TurkishSignBuilder.Tools
         {
             Title("3. Highway exit on the left");
             var near = Ask(CreateExitCity(mirror: true), 1 - 90f / 600, OneWay(3));
-            Is("the exit panel is on the left", Panels(near) == "ExitLeft x1 Kadıköy, Bağdat Caddesi | DownLane x2 [O-4] Ankara", Panels(near));
+            Is("the exit panel is on the left", Panels(near) == "ExitLeft x1 <UrbanWhite> Kadıköy, Bağdat Caddesi | DownLane x2 [O-4] Ankara", Panels(near));
             var far = Ask(CreateExitCity(mirror: true), 0.25f, OneWay(3));
             Is("the advance sign does not point to the right", Matches(far, SignTemplate.LaneOverhead, RoadTheme.HighwayGreen, CarrierType.FullGantry)
                 && far.SuggestedConfig.Panels.Single().ArrowType == ArrowType.ExitLeft && far.SuggestedConfig.Panels[0].ExitDistance == "500 m", far);
@@ -167,10 +175,208 @@ namespace TurkishSignBuilder.Tools
             RoadTheme? Theme(TestReport report, int lanes) => Ask(report, TwoWay(lanes)).SuggestedConfig?.Theme;
 
             Is("80 km/h is blue", Theme(Create("Çevre Yolu", 80, 2, false), 2) == RoadTheme.StateRoadBlue, "80 km/h");
-            Is("a wide road that continues out of the city is blue", Theme(Create("Çevre Yolu", 50, 2, true), 2) == RoadTheme.StateRoadBlue, "leaves the city");
+            Is("a wide street stays white even if it continues out of the city", Theme(Create("Çevre Yolu", 60, 2, true), 2) == RoadTheme.UrbanWhite, "leaves the city");
+            var divided = new TestReport(DecisionKind.Junction, 120, "Çevre Yolu", lanes: 2, opposing: 2, speed: 65, flags: RoadEdgeFlags.Divided).Exit(TurnDirection.Right, ExitRole.Ordinary, "Gül Sokak", false, 1, District("Çankaya", 300))
+                .Exit(TurnDirection.Straight, ExitRole.Ordinary, "Çevre Yolu", false, 2);
+            Is("a divided road above 60 km/h is blue", Theme(divided, 2) == RoadTheme.StateRoadBlue, "divided");
+            Is("the state road itself is written on its own ground, the street in a box", Panels(Ask(divided, TwoWay(2))) == "Straight x1 Çevre Yolu | RightTurn x1 <UrbanWhite> Çankaya", Panels(Ask(divided, TwoWay(2))));
             Is("a narrow one is white", Theme(Create("Çevre Yolu", 50, 1, true), 1) == RoadTheme.UrbanWhite, "narrow");
             Is("a wide street inside the city is white", Theme(Create("Çevre Yolu", 60, 2, false), 2) == RoadTheme.UrbanWhite, "60 km/h");
             Is("a road called D100 is blue", Theme(Create("D100 Karayolu", 50, 1, false), 1) == RoadTheme.StateRoadBlue, "D100");
+        }
+
+        /// <summary>Üç zemin ve üç hedef sınıfı; her kolda tek hedef vardır.</summary>
+        private static void ColourMatrix()
+        {
+            Title("8b. Ground and box colours");
+            string Box(float speed, bool highway, bool exitIsHighway, RoadDestination target)
+            {
+                var report = new TestReport(DecisionKind.Junction, 100, "Yol", highway, 2, highway ? 0 : 2, speed).Exit(TurnDirection.Right, ExitRole.Ordinary, null, exitIsHighway, 1, target)
+                    .Exit(TurnDirection.Left, ExitRole.Ordinary, "Gül Sokak", false, 1);
+                var result = Ask(report, highway ? OneWay(2) : TwoWay(2));
+                var block = result.SuggestedConfig?.Panels.Single(p => p.ArrowType == ArrowType.RightTurn).Blocks.Single();
+                return $"{result.SuggestedConfig?.Theme}/{block?.BoxTheme?.ToString() ?? "plain"}";
+            }
+
+            RoadDestination city = Outside("Ankara", 5000), motorwayCity = Outside("Ankara", 5000, highway: true), district = District("Kadıköy", 700), landing = District("Kadıköy", 700, landing: true), street = Road("Bağdat Caddesi", 700, landing: true);
+            foreach (var (title, actual, expected) in new[]
+            {
+                ("green, city reached by motorway", Box(120, true, true, motorwayCity), "HighwayGreen/plain"),
+                ("green, city reached by another road", Box(120, true, true, city), "HighwayGreen/StateRoadBlue"),
+                ("green, district the exit comes down to", Box(120, true, true, landing), "HighwayGreen/UrbanWhite"),
+                ("green, street the exit comes down to", Box(120, true, true, street), "HighwayGreen/UrbanWhite"),
+                ("green, district the motorway passes", Box(120, true, true, district), "HighwayGreen/plain"),
+                ("blue, motorway", Box(80, false, true, motorwayCity), "StateRoadBlue/HighwayGreen"),
+                ("blue, city", Box(80, false, false, city), "StateRoadBlue/plain"),
+                ("blue, district", Box(80, false, false, district), "StateRoadBlue/UrbanWhite"),
+                ("white, motorway", Box(50, false, true, motorwayCity), "UrbanWhite/HighwayGreen"),
+                ("white, city", Box(50, false, false, city), "UrbanWhite/StateRoadBlue"),
+                ("white, district", Box(50, false, false, district), "UrbanWhite/plain"),
+            })
+                Is($"{title}: {expected}", actual == expected, actual);
+
+            // Çıkış şablonunun tek kutusu vardır; iki sınıf birden olunca hiçbir hedef kaybolmaz.
+            var advance = Ask(new TestReport(DecisionKind.Diverge, 450, "O-4", highway: true, lanes: 3).Exit(TurnDirection.SlightRight, ExitRole.Ramp, null, true, 1, landing, city)
+                .Exit(TurnDirection.Straight, ExitRole.Mainline, "O-4", true, 3, Outside("Bolu", 9000, highway: true)), OneWay(3));
+            Is("an advance sign with two boxes keeps both and its distance", Panels(advance) == "ExitRight x1 <StateRoadBlue> Ankara <UrbanWhite> Kadıköy" && advance.SuggestedConfig.Panels[0].ExitDistance == "500 m", Panels(advance));
+        }
+
+        private static void KeptArms()
+        {
+            Title("8c. Legal turns stay on the sign");
+            // Sol sokağın adı raporun hedef listesinde yok: listeyi yakındaki otoyollar doldurmuş olabilir.
+            TestReport Create(string left) => new TestReport(DecisionKind.Junction, 100, "Lale Caddesi", lanes: 2, opposing: 2)
+                .Exit(TurnDirection.Straight, ExitRole.Ordinary, "Lale Caddesi", false, 2, District("Çankaya", 400)).Exit(TurnDirection.Left, ExitRole.Ordinary, left, false, 1);
+            var named = Ask(Create("Pearl Street"), TwoWay(2));
+            Is("a left turn known only by the game's street name", Panels(named) == "LeftTurn x1 Pearl Street | Straight x1 Çankaya", Panels(named));
+            var unnamed = Ask(Create(null), TwoWay(2));
+            Is("without any name for the turn there is no sign that says straight on only", Skips(unnamed, SkipReason.LowConfidence), unnamed);
+            var turnOnly = new TestReport(DecisionKind.Junction, 100, "Lale Caddesi", lanes: 2, opposing: 2).Exit(TurnDirection.Right, ExitRole.Ordinary, "Gül Sokak", false, 1, District("Çankaya", 400))
+                .Exit(TurnDirection.Straight, ExitRole.Ordinary, null, false, 2);
+            Is("a sign that only shows a turn may leave out an unnamed way", Panels(Ask(turnOnly, TwoWay(2))) == "RightTurn x1 Çankaya", Panels(Ask(turnOnly, TwoWay(2))));
+
+            var many = new TestReport(DecisionKind.Roundabout, 60, "Lale Caddesi", lanes: 2, opposing: 2);
+            foreach (var direction in new[] { TurnDirection.Right, TurnDirection.SlightRight, TurnDirection.Straight, TurnDirection.SlightLeft, TurnDirection.Left })
+                many.Exit(direction, ExitRole.Ordinary, direction == TurnDirection.Straight ? "Lale Caddesi" : "Sokak " + direction, false, 1, direction == TurnDirection.Left ? new[] { District("Çankaya", 400) } : new RoadDestination[0]);
+            var five = Ask(many, TwoWay(2));
+            Is("of five ways at most a turn is left out, never straight on", five.SuggestedConfig?.Panels.Count == 4 && five.SuggestedConfig.Panels.Any(p => p.ArrowType == ArrowType.Straight) && five.SuggestedConfig.Carrier == CarrierType.TwinPost, Panels(five));
+
+            // Gerçek analizciyle: 2 şeritli yaklaşım, sürücünün kendi caddesi düz devam ediyor.
+            var city = new TestCity();
+            city.Node(1, 0, 0);
+            city.Node(2, 0, 200).IsRoundabout = true;
+            city.Node(3, 0, 400);
+            city.Node(4, 200, 200);
+            city.Node(5, -200, 200);
+            city.Road(1, 1, 2, "Valley Street", 2, 2);
+            city.Road(2, 2, 3, "Valley Street", 2, 2);
+            city.Road(3, 2, 4, "Kent Street", district: "Mamak");
+            city.Road(4, 2, 5, "Evergreen Street");
+            var ring = Ask(city, 0.7f, TwoWay(2));
+            Is("a two-lane approach to a roundabout shows left, straight and right on two posts", ring.SuggestedConfig?.Carrier == CarrierType.TwinPost
+                && Panels(ring) == "LeftTurn x1 Evergreen Street | Straight x1 Valley Street | RightTurn x1 Mamak, Kent Street", Panels(ring));
+        }
+
+        /// <summary>Zemin, 600 m yükseltilmiş yol, 530 m gerçek köprü, yine yükseltilmiş yol.</summary>
+        private static void ViaductToBridge()
+        {
+            Title("8d. From a viaduct onto a real bridge");
+            var city = new TestCity();
+            float[] ends = { 0, 200, 800, 1330, 1600, 4000 };
+            for (var i = 0; i < ends.Length; i++)
+                city.Node(i + 1, 0, ends[i]);
+            var flags = new[] { RoadEdgeFlags.None, RoadEdgeFlags.Bridge, RoadEdgeFlags.Bridge | RoadEdgeFlags.BridgeAsset, RoadEdgeFlags.Bridge, RoadEdgeFlags.None };
+            for (var i = 0; i < flags.Length; i++)
+                city.Highway(i + 1, i + 1, i + 2, "Applegate Highway", flags: flags[i]);
+            SignSuggestionResult From(int edge, float t) => Program.Suggest(new SignSuggestionInput(TopologyAnalyzer.Analyze(city.Build(), new GraphQuery(edge, t, true)), OneWay(2, elevated: edge > 1)));
+
+            Is("150 m before it, on the viaduct", Structure(From(2, 0.75f)) == "Bridge Köprü 550", From(2, 0.75f));
+            city.Edges[2].StructureName = "Emerald Bridge";
+            Is("the same with a name", Structure(From(2, 0.75f)) == "Bridge Emerald Bridge 550", From(2, 0.75f));
+            Is("400 m before it is too early", !From(2, 1 / 3f).HasSuggestion, From(2, 1 / 3f));
+            Is("on the bridge itself it is too late", !From(3, 0.5f).HasSuggestion, From(3, 0.5f));
+            Is("the viaduct after it has no sign", !From(3, 0.9f).HasSuggestion, From(3, 0.9f));
+        }
+
+        private static void SoundBarriers()
+        {
+            Title("8e. Sound barrier at the roadside");
+            var barrierSigns = new (string Title, TestReport Report)[]
+            {
+                ("distances", new TestReport(DecisionKind.None, 2500, "Kent Highway", highway: true, lanes: 2).Ahead(Outside("Woburn", 4000, highway: true))),
+                ("a tunnel", new TestReport(DecisionKind.None, 2500, "Kent Highway", highway: true, lanes: 2).Ahead(TestReport.Tunnel(null, 100, 400))),
+                ("an exit in 450 m", new TestReport(DecisionKind.Diverge, 450, "Kent Highway", highway: true, lanes: 2).Exit(TurnDirection.SlightRight, ExitRole.Ramp, null, true, 1, District("Kadıköy", 900, landing: true))
+                    .Exit(TurnDirection.Straight, ExitRole.Mainline, "Kent Highway", true, 2)),
+            };
+            foreach (var (title, report) in barrierSigns)
+            {
+                CarrierType? On(RoadProfile road, bool leftHand = false) => Ask(report, road, leftHand: leftHand).SuggestedConfig?.Carrier;
+                Is($"{title}: cantilever over one or two lanes, gantry over more", On(OneWay(1, rightBarrier: true)) == CarrierType.CantileverL && On(OneWay(2, rightBarrier: true)) == CarrierType.CantileverL
+                    && On(OneWay(3, rightBarrier: true)) == CarrierType.FullGantry && On(OneWay(4, rightBarrier: true)) == CarrierType.FullGantry, On(OneWay(2, rightBarrier: true)));
+                Is($"{title}: a barrier on the other side does not matter", On(OneWay(2)) == CarrierType.TwinPost && On(OneWay(2, leftBarrier: true)) == CarrierType.TwinPost, On(OneWay(2, leftBarrier: true)));
+                Is($"{title}: with traffic on the left the left one counts", On(OneWay(2, leftBarrier: true), true) == CarrierType.CantileverL && On(OneWay(2, rightBarrier: true), true) == CarrierType.TwinPost, "left-hand");
+            }
+
+            var road = new RoadProfile(-7, 7, new[] { new RoadLane(-1.5f, 3, false), new RoadLane(1.5f, 3, true) }, null, new RoadSides(false, true, true));
+            Is("the barrier changes sides with the driver", road.Reverse().Sides.LeftBarrier && !road.Reverse().Sides.RightBarrier && road.Mirrored().Sides.LeftBarrier && road.Reverse().Reverse().Sides.RightBarrier && road.Reverse().Sides.IsZoned, "sides");
+        }
+
+        private static void ZonedStreets()
+        {
+            Title("8f. Streets with building lots");
+            TestReport Create(int arms, DecisionKind kind = DecisionKind.Roundabout)
+            {
+                var report = new TestReport(kind, 60, "Valley Street", lanes: 1, opposing: 1).Exit(TurnDirection.Right, ExitRole.Ordinary, "Kent Street", false, 1, Outside("Jamesport", 4000), Outside("Barnegat Light", 5000));
+                if (arms > 1)
+                    report.Exit(TurnDirection.Straight, ExitRole.Ordinary, "Valley Street", false, 1);
+                else
+                    report.Exit(TurnDirection.Straight, ExitRole.Ordinary, null, false, 1);
+                return arms > 2 ? report.Exit(TurnDirection.Left, ExitRole.Ordinary, "Evergreen Street", false, 1) : report;
+            }
+
+            var entry = new TestReport(DecisionKind.None, 900, "Valley Street").Ahead(District("Pendik", 80));
+            foreach (var (title, road) in new[] { ("1+1, 16 m", Street(1)), ("2+2, 24 m", Street(2, 24)), ("3+3, 24 m", Street(3, 24)) })
+            {
+                Is($"{title}: two and three panels hang on a gantry", new[] { 2, 3 }.All(n => Ask(Create(n), road).SuggestedConfig is { Carrier: CarrierType.FullGantry } c && c.Panels.Count == n), Ask(Create(3), road));
+                Is($"{title}: one panel stands on posts", Ask(Create(1), road).SuggestedConfig is { Carrier: CarrierType.TwinPost, Panels: { Count: 1 } }, Ask(Create(1), road));
+                Is($"{title}: so does a place name", Ask(entry, road).SuggestedConfig?.Carrier == (road.ForwardLaneCount == 1 ? CarrierType.SinglePost : CarrierType.TwinPost), Ask(entry, road));
+                foreach (var report in new[] { Create(1), Create(2), Create(3), entry })
+                {
+                    var config = Ask(report, road).SuggestedConfig;
+                    var structure = SignPlacement.Create(SignSite.OnRoad(road, false, false, default, 0), config, SignLayout.BuildFace(config), _ => 0).Structure;
+                    Is($"{title}: every footing of the {config.Carrier} is inside the road", structure.Posts.All(p => Math.Abs(p) + SignStructure.GetFooting(config.Carrier, true).Width <= road.RightEdge) && structure.IsCompact, structure);
+                }
+            }
+
+            Is("without lots the panels stay beside a narrow road", Ask(Create(3), TwoWay(1)).SuggestedConfig?.Carrier == CarrierType.TwinPost, Ask(Create(3), TwoWay(1)));
+            Is("a barrier on such a street lifts the single panel", Ask(Create(1), Street(1, barrier: true)).SuggestedConfig?.Carrier == CarrierType.CantileverL, Ask(Create(1), Street(1, barrier: true)));
+        }
+
+        private static void MotorwayColours()
+        {
+            Title("8g. Motorways in blue or green");
+            const RoadTheme green = RoadTheme.HighwayGreen, blue = RoadTheme.StateRoadBlue;
+            TestReport Create(string road, string ramp = "Hickory Highway") => new TestReport(DecisionKind.Diverge, 100, road, highway: true, lanes: 3)
+                .Exit(TurnDirection.SlightRight, ExitRole.Ramp, ramp, true, 1, Outside("Jamesport", 4000, highway: true), District("Kadıköy", 900, landing: true), Road("Hickory Highway", 100, highway: true))
+                .Exit(TurnDirection.Straight, ExitRole.Mainline, road, true, 2, Outside("Ankara", 9000, highway: true), District("Tuzla", 1500));
+            string Look(string road, RoadTheme setting, string ramp = "Hickory Highway")
+            {
+                var result = Ask(Create(road, ramp), OneWay(3), highways: setting);
+                return $"{result.SuggestedConfig?.Theme}: {Panels(result)}";
+            }
+
+            const string plain = "DownLane x2 Ankara, Tuzla | ExitRight x1 Jamesport <UrbanWhite> Kadıköy";
+            Is("blue: motorways without a code are not boxed", Look("Kent Highway", blue) == "StateRoadBlue: " + plain, Look("Kent Highway", blue));
+            Is("green: the same sign on green", Look("Kent Highway", green) == "HighwayGreen: " + plain, Look("Kent Highway", green));
+            Is("E5 (İST) follows the setting", Look("E5 (İST)", blue).StartsWith("StateRoadBlue: DownLane x2 [E5] Ankara") && Look("E5 (İST)", green).StartsWith("HighwayGreen: DownLane x2 [E5] Ankara"), Look("E5 (İST)", blue));
+            foreach (var setting in new[] { blue, green })
+            {
+                Is($"O-4 is green whatever the setting ({setting})", Look("O-4", setting) == "HighwayGreen: DownLane x2 [O-4] Ankara, Tuzla | ExitRight x1 Jamesport <UrbanWhite> Kadıköy", Look("O-4", setting));
+                Is($"D-100 is blue whatever the setting ({setting})", Look("D-100", setting) == "StateRoadBlue: DownLane x2 [D.100] Ankara, Tuzla | ExitRight x1 Jamesport <UrbanWhite> Kadıköy", Look("D-100", setting));
+            }
+
+            Is("on blue an exit onto the O-4 and the city it leads to share a green box", Look("Kent Highway", blue, "O-4") == "StateRoadBlue: DownLane x2 Ankara, Tuzla | ExitRight x1 <HighwayGreen> [O-4] Jamesport <UrbanWhite> Kadıköy", Look("Kent Highway", blue, "O-4"));
+            var street = new TestReport(DecisionKind.Junction, 100, "Lale Caddesi", lanes: 2, opposing: 2).Exit(TurnDirection.Right, ExitRole.Ramp, "Kent Highway", true, 1, Outside("Ankara", 9000, highway: true))
+                .Exit(TurnDirection.Straight, ExitRole.Ordinary, "Lale Caddesi", false, 2, District("Çankaya", 300));
+            Is("the box on a street has the colour of the motorway", Panels(Ask(street, TwoWay(2), highways: blue)) == "Straight x1 Çankaya | RightTurn x1 <StateRoadBlue> Ankara"
+                && Panels(Ask(street, TwoWay(2), highways: green)) == "Straight x1 Çankaya | RightTurn x1 <HighwayGreen> Ankara", Panels(Ask(street, TwoWay(2), highways: blue)));
+
+            var coded = new TestReport(DecisionKind.Junction, 100, "Lale Caddesi", lanes: 2, opposing: 2).Exit(TurnDirection.Right, ExitRole.Ramp, "O-4", true, 1, Outside("Ankara", 9000, highway: true), District("Tuzla", 4000))
+                .Exit(TurnDirection.Straight, ExitRole.Ordinary, "Lale Caddesi", false, 2, District("Çankaya", 300));
+            Is("but the O-4 and everything it leads to stay green there", new[] { blue, green }.All(t => Panels(Ask(coded, TwoWay(2), highways: t)) == "Straight x1 Çankaya | RightTurn x1 <HighwayGreen> [O-4] Ankara, Tuzla"), Panels(Ask(coded, TwoWay(2), highways: blue)));
+            Is("from the O-4 an exit onto the D-100 has a blue box", Look("O-4", blue, "D-100") == "HighwayGreen: DownLane x2 [O-4] Ankara, Tuzla | ExitRight x1 <StateRoadBlue> [D.100] Jamesport <UrbanWhite> Kadıköy", Look("O-4", blue, "D-100"));
+
+            var distances = new TestReport(DecisionKind.None, 2500, "Kent Highway", highway: true, lanes: 3).Ahead(Outside("Ankara", 7000, highway: true));
+            var tunnel = new TestReport(DecisionKind.None, 2500, "Kent Highway", highway: true, lanes: 3).Ahead(TestReport.Tunnel(null, 100, 400));
+            Is("distance and tunnel signs follow it too", new[] { distances, tunnel }.All(r => new[] { blue, green }.All(t => Ask(r, OneWay(3), highways: t).SuggestedConfig?.Theme == t)), Ask(tunnel, OneWay(3), highways: blue));
+
+            ThemeChoice Choice(TestReport report) => SignColours.Create(report.Build().Road, blue).Choice;
+            Is("the player can choose only where no code decides", Choice(Create("Kent Highway")) == ThemeChoice.Setting && Choice(Create("E80")) == ThemeChoice.Setting && Choice(Create("O-4")) == ThemeChoice.RoadCode
+                && Choice(Create("D100")) == ThemeChoice.RoadCode && Choice(street) == ThemeChoice.None, "choice");
+
+            var input = new SignSuggestionInput(Create("Kent Highway").Build(), OneWay(3), null, true, blue);
+            var switched = Program.Suggest(input.WithHighwayTheme(green));
+            Is("switching the colour needs no new reading", switched.SuggestedConfig.Theme == green && switched.Confidence == Program.Suggest(input).Confidence, switched);
         }
 
         private static void Roundabout()
@@ -231,7 +437,7 @@ namespace TurkishSignBuilder.Tools
             city.Highway(2, 2, 3, "Applegate", flags: RoadEdgeFlags.Bridge);
             city.Highway(3, 3, 4, "Applegate", flags: RoadEdgeFlags.Bridge | RoadEdgeFlags.BridgeAsset);
             city.Highway(4, 4, 5, "Applegate");
-            Is("the analyzer passes the bridge asset on", Structure(Ask(city, 0.5f, OneWay(2))) == "Bridge Köprü 300", Ask(city, 0.5f, OneWay(2)));
+            Is("the analyzer passes the bridge asset on", Structure(Ask(city, 0.5f, OneWay(2))) == "Bridge Köprü 200", Ask(city, 0.5f, OneWay(2)));
         }
 
         private static void Settlement()
@@ -290,7 +496,7 @@ namespace TurkishSignBuilder.Tools
             var mixed = new TestReport(DecisionKind.Junction, 100, "Lale Caddesi")
                 .Exit(TurnDirection.Right, ExitRole.Ordinary, "Gül Sokak", false, 1, Outside("Ankara", 9000, detour: true), District("Tuzla", 900))
                 .Exit(TurnDirection.Straight, ExitRole.Ordinary, "Lale Caddesi", false, 1, Outside("Ankara", 5000));
-            Is("the detour is left out where the direct way is shown", Panels(Ask(mixed, TwoWay(2))) == "Straight x1 Ankara | RightTurn x1 Tuzla", Panels(Ask(mixed, TwoWay(2))));
+            Is("the detour is left out where the direct way is shown", Panels(Ask(mixed, TwoWay(2))) == "Straight x1 <StateRoadBlue> Ankara | RightTurn x1 Tuzla", Panels(Ask(mixed, TwoWay(2))));
 
             var tie = new TestReport(DecisionKind.Junction, 100, "Lale Caddesi")
                 .Exit(TurnDirection.Right, ExitRole.Ordinary, "Gül Sokak", false, 1, District("Tuzla", 900), District("Pendik", 1200))
@@ -315,8 +521,8 @@ namespace TurkishSignBuilder.Tools
 
             var result = Ask(new TestReport(DecisionKind.Diverge, 100, "Applegate Highway", highway: true, lanes: 3)
                 .Exit(TurnDirection.SlightRight, ExitRole.Ramp, "Hickory Highway", true, 1, District("Oak Crest", 700, landing: true), Road("D100", 700, custom: true, landing: true))
-                .Exit(TurnDirection.Straight, ExitRole.Mainline, "Applegate Highway", true, 2, Outside("Califon", 4000)), OneWay(3));
-            Is("no code is invented; D.100 is a blue box on the green sign", Panels(result) == "DownLane x2 Califon | ExitRight x1 Oak Crest <StateRoadBlue> [D.100]", Panels(result));
+                .Exit(TurnDirection.Straight, ExitRole.Mainline, "Applegate Highway", true, 2, Outside("Califon", 4000, highway: true)), OneWay(3));
+            Is("no code is invented; D.100 is a blue box on the green sign", Panels(result) == "DownLane x2 Califon | ExitRight x1 <UrbanWhite> Oak Crest <StateRoadBlue> [D.100]", Panels(result));
         }
 
         private static void NamePriority()
@@ -382,8 +588,8 @@ namespace TurkishSignBuilder.Tools
         {
             Title("21. Confidence");
             TestReport Create(float distance, params RoadDestination[] right) => new TestReport(DecisionKind.Junction, distance, "Lale Caddesi")
-                .Exit(TurnDirection.Right, ExitRole.Ordinary, "A", false, 1, right).Exit(TurnDirection.SlightRight, ExitRole.Ordinary, "B", false, 1)
-                .Exit(TurnDirection.Straight, ExitRole.Ordinary, "C", false, 1).Exit(TurnDirection.Left, ExitRole.Ordinary, "D", false, 1);
+                .Exit(TurnDirection.Right, ExitRole.Ordinary, null, false, 1, right).Exit(TurnDirection.SlightRight, ExitRole.Ordinary, null, false, 1)
+                .Exit(TurnDirection.Straight, ExitRole.Ordinary, null, false, 1).Exit(TurnDirection.Left, ExitRole.Ordinary, null, false, 1);
             var weak = Ask(Create(240, District("Tuzla", 500)), TwoWay(1));
             Is("one known direction out of four, far away, is too little", Skips(weak, SkipReason.LowConfidence) && weak.Confidence > 0, weak);
             var kinds = new[] { Outside("Ankara", 500), District("Tuzla", 500), Road("Bağdat Caddesi", 500, landing: true) }.Select(d => Ask(Create(100, d), TwoWay(1)).Confidence).ToList();
@@ -412,7 +618,10 @@ namespace TurkishSignBuilder.Tools
             return Program.Suggest(new SignSuggestionInput(TopologyAnalyzer.Analyze(city.Build(), new GraphQuery(1, t, true)), road, nearby));
         }
 
-        internal static SignSuggestionResult Ask(TestReport report, RoadProfile road, bool turkish = true) => Program.Suggest(new SignSuggestionInput(report.Build(), road, null, turkish));
+        internal static SignSuggestionResult Ask(TestReport report, RoadProfile road, bool turkish = true, RoadTheme highways = RoadTheme.HighwayGreen, bool leftHand = false)
+        {
+            return Program.Suggest(new SignSuggestionInput(report.Build(), road, null, turkish, highways, leftHand));
+        }
 
         private static bool Skips(SignSuggestionResult result, SkipReason reason) => !result.HasSuggestion && result.SkipReason == reason;
 

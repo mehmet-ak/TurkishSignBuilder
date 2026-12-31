@@ -21,6 +21,9 @@ namespace TurkishSignBuilder.Systems
         /// <summary>v1.0.0'ın ayar dosyasında yoktur; orada başlangıç değeri geçerli kalır.</summary>
         public GlowLevel NightGlow { get; set; } = GlowLevels.Default;
 
+        /// <summary>Paneldeki renk düğmesi de bunu değiştirir. v1.2.0'ın ayar dosyasında yoktur.</summary>
+        public MotorwayColor AutoSignColor { get; set; } = MotorwayColor.Blue;
+
         // Yalnızca metin gösterir; değerleri yoktur, dosyaya da yazılmaz.
         [Exclude]
         [SettingsUIMultilineText]
@@ -38,6 +41,7 @@ namespace TurkishSignBuilder.Systems
         {
             Language = LanguagePreference.Auto;
             NightGlow = GlowLevels.Default;
+            AutoSignColor = MotorwayColor.Blue;
         }
 
         /// <summary>Sayfanın verilen dildeki metinleri, oyunun yerelleştirme kimlikleriyle.</summary>
@@ -66,6 +70,15 @@ namespace TurkishSignBuilder.Systems
                 [GetEnumValueLocaleID(GlowLevel.Off)] = turkish ? "Kapalı" : "Off",
                 [GetEnumValueLocaleID(GlowLevel.Low)] = turkish ? "Düşük" : "Low",
                 [GetEnumValueLocaleID(GlowLevel.High)] = turkish ? "Yüksek" : "High",
+
+                [GetOptionLabelLocaleID(nameof(AutoSignColor))] = turkish ? "Akıllı Öneri: Otoyol Levhası Rengi" : "Auto Sign: Motorway Sign Colour",
+                [GetOptionDescLocaleID(nameof(AutoSignColor))] = turkish
+                    ? "Oyunun otoyollarına önerilen levhaların zemini. Adında O-4 gibi kod olan yol hep yeşil, D-100 gibi kod olan hep mavidir. "
+                        + "Öneri şeridindeki renk düğmesi de bu ayarı değiştirir. Yerleştirilmiş tabelalar değişmez."
+                    : "Background of the signs suggested for the game's motorways. A road with a code such as O-4 in its name is always green, one with "
+                        + "D-100 always blue. The colour button next to a suggestion changes this setting too. Signs already placed do not change.",
+                [GetEnumValueLocaleID(MotorwayColor.Blue)] = turkish ? "Devlet Yolu (Mavi)" : "State Road (Blue)",
+                [GetEnumValueLocaleID(MotorwayColor.Green)] = turkish ? "Otoyol (Yeşil)" : "Motorway (Green)",
 
                 [GetOptionLabelLocaleID(nameof(Usage))] = turkish
                     ? "KGM standartlarında 3D yol tabelaları. Şehirdeyken sol üstteki tabela düğmesiyle paneli açın, levhayı "

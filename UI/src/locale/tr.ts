@@ -10,6 +10,7 @@ import type {
     PlaqueColor,
     RoadTheme,
     SignTemplate,
+    SkipReason,
     StructureFigure,
     TurnDirection,
 } from "bindings";
@@ -154,7 +155,7 @@ export const tr = {
         ExtendToGround: "Zemine",
     } as Record<FootingMode, string>,
     footingTooltips: {
-        Auto: "Köprü ve viyadükte kısa, zemindeki yolda zemine kadar",
+        Auto: "Köprüde ve kaldırımlı caddede kısa, diğer yollarda zemine kadar",
         Compact: "Yalnızca yola veya tabliyeye oturan kısa kaide",
         ExtendToGround: "Beton kaide araziye kadar uzar",
     } as Record<FootingMode, string>,
@@ -194,6 +195,31 @@ export const tr = {
     selectHint: "Sol Tık: Tabela Seç • Sağ Tık / Esc: Çık",
     editHint: "Değişiklikler canlı işlenir • Delete: Sil • Esc: Bırak",
     readHint: "Sol Tık: Yolu Oku • Sağ Tık / Esc: Geri Dön",
+
+    autoSign: "Akıllı Öneri",
+    autoSignTooltip: "Bir yola tıklayın; ilerideki kavşak, çıkış ve hedeflere uygun KGM levhası önerilir",
+    autoSignHint: "Yola Sol Tık: Öner • R: Yön • Sağ Tık / Esc: Çık",
+    autoSignGhostHint: "Panelden değiştirilebilir • Enter: Onayla • Esc: Vazgeç",
+    autoSignSummary: (template: string, confidence: number) => `${template} • %${confidence}`,
+    autoSignConfirm: "Onayla",
+    colorSwitch: (isGreen: boolean): string =>
+        isGreen
+            ? "Otoyol (yeşil). Devlet yolu mavisine geç; sonraki öneriler de mavi olur"
+            : "Devlet yolu (mavi). Otoyol yeşiline geç; sonraki öneriler de yeşil olur",
+    colorFixedByName: (isGreen: boolean): string =>
+        isGreen ? "Yeşil: yolun adında O- kodu var" : "Mavi: yolun adında D- kodu var",
+    autoSignFlip: "Yön Çevir (R)",
+    autoSignDismiss: "Vazgeç",
+    noSuggestion: (reason: string) => `Öneri yok: ${reason}`,
+    skipReasons: {
+        None: "",
+        DeadEnd: "Çıkmaz sokak",
+        TooCloseToDecision: "Kavşağa çok yakın",
+        DuplicateNearbySign: "Yakında aynı yönde tabela var",
+        NoMeaningfulTargets: "Anlamlı hedef bulunamadı",
+        LowConfidence: "Güven eşiği altında",
+        UnsupportedRoad: "Bu yola tabela konamaz",
+    } as Record<SkipReason, string>,
 
     readRoad: "Yoldan Oku",
     readRoadTooltip: "Haritada bir yola tıklayın; ilerideki kavşak, çıkışlar ve hedefler okunur",

@@ -65,6 +65,7 @@ namespace TurkishSignBuilder.Tools
             CheckPlacement(editorType, editor);
             CheckLanguage(editorType, editor);
             CheckRoadReport(mod, editorType, editor, File.ReadAllText(bindingsPath));
+            CheckAutoSign(mod, editorType, editor, bindingsPath);
             CheckReset(editorType, editor);
             CheckDictionaries(mod, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(bindingsPath)), "locale"));
             CheckSettings(mod);

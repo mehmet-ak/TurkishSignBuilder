@@ -136,7 +136,7 @@ export const en: Strings = {
         ExtendToGround: "Ground",
     },
     footingTooltips: {
-        Auto: "Short on bridges and viaducts, down to the ground elsewhere",
+        Auto: "Short on bridges and city streets, down to the ground elsewhere",
         Compact: "Short base that only sits on the road or bridge deck",
         ExtendToGround: "The concrete base reaches down to the terrain",
     },
@@ -176,6 +176,30 @@ export const en: Strings = {
     selectHint: "Left Click: Select a Sign • Right Click / Esc: Close",
     editHint: "Changes apply live • Del: Delete • Esc: Deselect",
     readHint: "Left Click: Read the Road • Right Click / Esc: Back",
+
+    autoSign: "Auto Sign",
+    autoSignTooltip: "Click a road to get a KGM sign that fits the junction, exits and destinations ahead",
+    autoSignHint: "Left Click a Road: Suggest • R: Direction • Right Click / Esc: Close",
+    autoSignGhostHint: "Editable in the panel • Enter: Confirm • Esc: Dismiss",
+    autoSignSummary: (template, confidence) => `${template} • ${confidence}%`,
+    autoSignConfirm: "Confirm",
+    colorSwitch: (isGreen) =>
+        isGreen
+            ? "Motorway (green). Switch to state road blue, for the next suggestions too"
+            : "State road (blue). Switch to motorway green, for the next suggestions too",
+    colorFixedByName: (isGreen) => (isGreen ? "Green: the road has an O- code in its name" : "Blue: the road has a D- code in its name"),
+    autoSignFlip: "Flip (R)",
+    autoSignDismiss: "Dismiss",
+    noSuggestion: (reason) => `No suggestion: ${reason}`,
+    skipReasons: {
+        None: "",
+        DeadEnd: "Dead end",
+        TooCloseToDecision: "Too close to the junction",
+        DuplicateNearbySign: "A sign facing the same way is nearby",
+        NoMeaningfulTargets: "No meaningful destination found",
+        LowConfidence: "Below the confidence threshold",
+        UnsupportedRoad: "This road cannot have a sign",
+    },
 
     readRoad: "Read Road",
     readRoadTooltip: "Click a road on the map to read the junction, exits and destinations ahead",

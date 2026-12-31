@@ -35,6 +35,7 @@ namespace TurkishSignBuilder.Systems
         private readonly ValueBinding<string> m_Language;
         private readonly ValueBinding<string[]> m_UserPresets;
         private readonly ValueBinding<RoadReading> m_RoadReport;
+        private readonly ValueBinding<AutoSignResult> m_AutoSign;
 
         /// <summary>m_PreviewImage'ın ait olduğu görünüm; panel kapalıyken çizim ertelendiği için geride kalabilir.</summary>
         private SignConfig m_PreviewKey;
@@ -54,6 +55,7 @@ namespace TurkishSignBuilder.Systems
         public event Action ClearRequested;
         public event Action<SignLanguage> LanguageRequested;
         public event Action<RoadReadAction> RoadReadRequested;
+        public event Action<AutoSignAction> AutoSignActionRequested;
 
         /// <param name="presetPath">Kullanıcı şablonlarının dosyası; henüz bulunmayabilir.</param>
         public SignEditor(ILog log, string presetPath)
@@ -72,6 +74,7 @@ namespace TurkishSignBuilder.Systems
             m_Language = new ValueBinding<string>(Group, "language", nameof(SignLanguage.English));
             m_UserPresets = new ValueBinding<string[]>(Group, "userPresets", m_Presets.Names, new ArrayWriter<string>(new StringWriter()));
             m_RoadReport = new ValueBinding<RoadReading>(Group, "roadReport", null, new RoadReadingWriter());
+            m_AutoSign = new ValueBinding<AutoSignResult>(Group, "autoSign", null, new AutoSignWriter());
 
             Bindings = new IBinding[]
             {
@@ -87,6 +90,7 @@ namespace TurkishSignBuilder.Systems
                 m_Language,
                 m_UserPresets,
                 m_RoadReport,
+                m_AutoSign,
 
                 new TriggerBinding<bool>(Group, "setPanelVisible", SetPanelVisible),
                 new TriggerBinding<string>(Group, "setCarrier", v => SetEnum<CarrierType>(v, (c, e) => c.Carrier = e)),
@@ -157,6 +161,7 @@ namespace TurkishSignBuilder.Systems
                 new TriggerBinding(Group, "clearPlacements", () => ClearRequested?.Invoke()),
                 new TriggerBinding<string>(Group, "setLanguage", RequestLanguage),
                 new TriggerBinding<string>(Group, "readRoad", RequestRoadRead),
+                new TriggerBinding<string>(Group, "autoSignAction", RequestAutoSignAction),
             };
         }
 
@@ -183,6 +188,9 @@ namespace TurkishSignBuilder.Systems
         /// <param name="reading">Son yol okuması; yoksa null.</param>
         public void SetRoadReading(RoadReading reading) => m_RoadReport.Update(reading);
 
+        /// <param name="result">Akıllı Öneri'nin son sonucu; yoksa null.</param>
+        public void SetAutoSign(AutoSignResult result) => m_AutoSign.Update(result);
+
         /// <summary>Paneli kapatır ve taslağı varsayılana döndürür; bir şehrin taslağı diğerine taşınmaz.</summary>
         public void Reset()
         {
@@ -191,17 +199,18 @@ namespace TurkishSignBuilder.Systems
             SelectPanel(0);
             SetPlacementState(SignToolMode.None, 0, false, false);
             SetRoadReading(null);
+            SetAutoSign(null);
             m_PreviewImage.Update(string.Empty);
             m_PreviewKey = null;
             m_Log.Info($"{Mod.LogPrefix} Editor reset: {CurrentConfig}");
         }
 
-        /// <summary>Seçilen tabelanın ayarlarını panele alır ve paneli açar.</summary>
+        /// <summary>Seçilen tabelanın veya önerinin ayarlarını panele alır ve paneli açar.</summary>
         public void Load(SignConfig config)
         {
             m_Config.Update(config);
             SelectPanel(0);
-            m_Log.Info($"{Mod.LogPrefix} Config loaded from a sign: {config}");
+            m_Log.Info($"{Mod.LogPrefix} Config loaded into the panel: {config}");
             UpdatePreview();
             SetPanelVisible(true);
         }
@@ -263,6 +272,12 @@ namespace TurkishSignBuilder.Systems
         {
             if (TryParseEnum(name, out RoadReadAction action))
                 RoadReadRequested?.Invoke(action);
+        }
+
+        private void RequestAutoSignAction(string name)
+        {
+            if (TryParseEnum(name, out AutoSignAction action))
+                AutoSignActionRequested?.Invoke(action);
         }
 
         private void SelectPanel(int index)

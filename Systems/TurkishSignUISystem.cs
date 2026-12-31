@@ -20,7 +20,7 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Aktif config. Yerinde değiştirilmez; her değişiklikte yerine yeni nesne geçer.</summary>
         public SignConfig CurrentConfig => m_Editor.CurrentConfig;
 
-        /// <summary>Seçilen tabelanın ayarlarını panele yükler.</summary>
+        /// <summary>Seçilen tabelanın veya önerinin ayarlarını panele yükler.</summary>
         public void LoadConfig(SignConfig config) => m_Editor.Load(config);
 
         protected override void OnCreate()
@@ -37,6 +37,7 @@ namespace TurkishSignBuilder.Systems
             m_Editor.ClearRequested += m_RenderSystem.RemoveAll;
             m_Editor.LanguageRequested += Mod.Localization.Select;
             m_Editor.RoadReadRequested += ReadRoad;
+            m_Editor.AutoSignActionRequested += m_ToolSystem.Apply;
             m_Editor.SetLanguage(Mod.Localization.Language);
 
             base.OnCreate();
@@ -73,7 +74,9 @@ namespace TurkishSignBuilder.Systems
             // binding yalnızca değer değişince UI'a gönderir.
             m_Editor.SetPlacementState(m_ToolSystem.Mode, m_RenderSystem.PlacedCount, m_RenderSystem.CanUndo, m_RenderSystem.Selected != null);
             m_Editor.SetRoadReading(m_TopologySystem.Reading);
-            m_TopologySystem.IsShown = m_Editor.IsPanelVisible;
+            m_Editor.SetAutoSign(m_ToolSystem.AutoSign);
+            // Akıllı Öneri'de tıklanacak yeri işaret gösterir; panel kapalıyken de çizilir.
+            m_TopologySystem.IsShown = m_Editor.IsPanelVisible || m_ToolSystem.Mode == SignToolMode.AutoSign;
             m_Editor.SetLanguage(Mod.Localization.Language); // Ayarlar ekranından ve oyun dilinden de değişebilir.
             base.OnUpdate();
         }

@@ -35,12 +35,29 @@ namespace TurkishSignBuilder.Suggestion
         /// <summary>Adı olmayan yapıya yazılan genel ad Türkçedir ("Tünel"); değilse İngilizce.</summary>
         public bool PreferTurkish { get; }
 
-        public SignSuggestionInput(RoadAheadReport report, RoadProfile roadProfile, IReadOnlyList<NearbySignSnapshot> nearbySigns = null, bool preferTurkish = true)
+        /// <summary>Adında kod bulunmayan otoyolların rengi: HighwayGreen veya StateRoadBlue. Oyunda ikisi ayrı yol sınıfı değildir.</summary>
+        public RoadTheme HighwayTheme { get; }
+
+        /// <summary>Soldan akan trafikte yol kenarı soldadır.</summary>
+        public bool RoadsideOnLeft { get; }
+
+        /// <summary>Levhanın duracağı kenarda ses bariyeri var.</summary>
+        public bool HasBarrier => RoadsideOnLeft ? RoadProfile.Sides.LeftBarrier : RoadProfile.Sides.RightBarrier;
+
+        public SignSuggestionInput(RoadAheadReport report, RoadProfile roadProfile, IReadOnlyList<NearbySignSnapshot> nearbySigns = null, bool preferTurkish = true,
+            RoadTheme highwayTheme = RoadTheme.HighwayGreen, bool roadsideOnLeft = false)
         {
+            if (highwayTheme != RoadTheme.HighwayGreen && highwayTheme != RoadTheme.StateRoadBlue)
+                throw new ArgumentOutOfRangeException(nameof(highwayTheme));
+            HighwayTheme = highwayTheme;
+            RoadsideOnLeft = roadsideOnLeft;
             Report = report ?? throw new ArgumentNullException(nameof(report));
             RoadProfile = roadProfile ?? throw new ArgumentNullException(nameof(roadProfile));
             NearbySigns = nearbySigns ?? new NearbySignSnapshot[0];
             PreferTurkish = preferTurkish;
         }
+
+        /// <summary>Aynı nokta, otoyollar için başka renkle; yol yeniden okunmaz.</summary>
+        public SignSuggestionInput WithHighwayTheme(RoadTheme theme) => new SignSuggestionInput(Report, RoadProfile, NearbySigns, PreferTurkish, theme, RoadsideOnLeft);
     }
 }

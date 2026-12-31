@@ -26,6 +26,7 @@ namespace TurkishSignBuilder.Systems
     /// Yerleştir: aktif config'in tabelasını imlecin altındaki yola hizalar veya boş araziye koyar.
     /// Seç / Düzenle: tıklanan tabelayı panele bağlar; paneldeki her değişiklik o tabelayı yeniler, taşınabilir ve silinebilir.
     /// Yoldan Oku: tıklanan yolun ilerisi okunur; önceki mod ve seçim altta bekler, Esc ile geri gelir.
+    /// Akıllı Öneri: TurkishSignToolSystem.AutoSign.cs.
     /// Yola yalnızca bakar; hiçbir oyun varlığı oluşturmaz veya değiştirmez.
     /// </summary>
     public partial class TurkishSignToolSystem : ToolBaseSystem
@@ -38,6 +39,10 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Araziye bu kadar gömülü duran tabela hâlâ görünür sayılır (metre).</summary>
         private const float OcclusionTolerance = 1;
 
+        /// <summary>Batık yolun önünü kapatan arazi ile yol arasındaki en uzak ışın mesafesi (metre).</summary>
+        private const float MaxSunkenDepth = 60;
+
+        private RaycastSystem m_RaycastSystem;
         private SignRenderSystem m_RenderSystem;
         private RoadTopologySystem m_TopologySystem;
         private TurkishSignUISystem m_UISystem;
@@ -47,7 +52,7 @@ namespace TurkishSignBuilder.Systems
         /// <summary>R tuşu oyunda kamera yakınlaştırmasına da bağlıdır; araç açıkken klavye için kapatılır.</summary>
         private InputBarrier m_KeyboardZoomBarrier;
 
-        /// <summary>Araç açıkken Place veya Edit.</summary>
+        /// <summary>Araç açıkken Place, Edit veya AutoSign.</summary>
         private SignToolMode m_Mode = SignToolMode.Place;
         private bool m_Moving;
         private bool m_Reading;
@@ -82,13 +87,14 @@ namespace TurkishSignBuilder.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_RaycastSystem = World.GetOrCreateSystemManaged<RaycastSystem>();
             m_RenderSystem = World.GetOrCreateSystemManaged<SignRenderSystem>();
             m_TopologySystem = World.GetOrCreateSystemManaged<RoadTopologySystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_CityConfigurationSystem = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
         }
 
-        /// <summary>Place veya Edit aracı açar, None kapatır. Taşıma sürüyorsa iptal olur.</summary>
+        /// <summary>Place, Edit veya AutoSign aracı açar, None kapatır. Süren taşıma ve onaylanmamış öneri iptal olur.</summary>
         public void SetMode(SignToolMode mode)
         {
             EndReading();
@@ -96,6 +102,8 @@ namespace TurkishSignBuilder.Systems
                 return;
 
             StopMoving();
+            ClearAutoSign();
+            m_FlipHover = false;
             if (mode != SignToolMode.Edit)
                 ReleaseSelection();
             HidePreview();
@@ -196,6 +204,49 @@ namespace TurkishSignBuilder.Systems
             // Seçimde yalnızca tabelanın önünü kapatan arazi aranır.
             m_ToolRaycastSystem.typeMask = Mode == SignToolMode.Edit ? TypeMask.Terrain : TypeMask.Net | TypeMask.Terrain;
             m_ToolRaycastSystem.netLayerMask = Layer.Road | Layer.PublicTransportRoad;
+
+            var camera = Camera.main;
+            if (Mode == SignToolMode.Edit || camera == null)
+                return;
+
+            // Oyun iki duvar arasındaki batık yolun üstünde araziyi yalnızca görüntüde keser; ışın görünmeyen araziye çarpar ve
+            // yakındaki isabet kazanır. Aynı ışın bu yüzden bir de yalnızca yollar için atılır (TryReadRoad).
+            m_RaycastSystem.AddInput(this, new RaycastInput
+            {
+                m_Line = ToolRaycastSystem.CalculateRaycastLine(camera),
+                m_TypeMask = TypeMask.Net,
+                m_Flags = m_ToolRaycastSystem.raycastFlags,
+                m_CollisionMask = CollisionMask.OnGround | CollisionMask.Overground,
+                m_NetLayerMask = m_ToolRaycastSystem.netLayerMask,
+            });
+        }
+
+        /// <summary>İmlecin altındaki yol. Batık yol, üstünde görünmeyen arazi olsa da bulunur; kapalı tünel bulunmaz.</summary>
+        /// <param name="ground">Yol yoksa imlecin değdiği arazi.</param>
+        /// <returns>İmleç bir yere değiyor.</returns>
+        private bool TryReadRoad(out RoadTarget? road, out float3 ground)
+        {
+            road = null;
+            ground = default;
+            if (!GetRaycastResult(out Entity _, out RaycastHit hit))
+                return false;
+
+            // Kavşak yüzeyinde sahip düğümdür, ama m_HitEntity orada da eğriyi taşıyan yol parçasıdır.
+            ground = hit.m_HitPosition;
+            if (RoadReader.TryRead(EntityManager, hit.m_HitEntity, hit.m_HitPosition, m_CityConfigurationSystem.leftHandTraffic, out var target))
+            {
+                road = target;
+                return true;
+            }
+
+            var roads = m_RaycastSystem.GetResult(this);
+            if (roads.Length == 0 || roads[0].m_Owner == Entity.Null || EntityManager.HasComponent<Deleted>(roads[0].m_Owner))
+                return true;
+            var sunken = roads[0].m_Hit;
+            if (math.distance(sunken.m_HitPosition, hit.m_HitPosition) <= MaxSunkenDepth && RoadReader.IsSunken(EntityManager, sunken.m_HitEntity)
+                && RoadReader.TryRead(EntityManager, sunken.m_HitEntity, sunken.m_HitPosition, m_CityConfigurationSystem.leftHandTraffic, out target))
+                road = target;
+            return true;
         }
 
         protected override void OnStartRunning()
@@ -224,6 +275,7 @@ namespace TurkishSignBuilder.Systems
                 m_KeyboardZoomBarrier.blocked = false;
             EndReading();
             StopMoving();
+            ClearAutoSign();
             ReleaseSelection();
             HidePreview();
             m_RenderSystem.Hovered = null;
@@ -238,6 +290,7 @@ namespace TurkishSignBuilder.Systems
             m_RenderSystem.Selected = null;
             m_AppliedConfig = null;
             m_Road = default;
+            ClearAutoSign();
             SetMode(SignToolMode.None);
         }
 
@@ -277,6 +330,8 @@ namespace TurkishSignBuilder.Systems
                     Apply(SelectionAction.Delete);
                 else if (Mode == SignToolMode.Edit)
                     UpdateSelection();
+                else if (Mode == SignToolMode.AutoSign)
+                    UpdateAutoSign(keyboard);
                 else
                     UpdatePlacement(keyboard);
             }
@@ -292,7 +347,7 @@ namespace TurkishSignBuilder.Systems
 
         private bool IsCursorOverUI => (m_ToolRaycastSystem.raycastFlags & (RaycastFlags.UIDisable | RaycastFlags.DebugDisable)) != 0;
 
-        /// <summary>Sağ Tık / Esc her basışta bir adım geri gider: yol okuma, taşıma, seçim, araç.</summary>
+        /// <summary>Sağ Tık / Esc her basışta bir adım geri gider: yol okuma, taşıma, seçim, öneri, araç.</summary>
         private void Cancel()
         {
             if (m_Reading)
@@ -301,6 +356,8 @@ namespace TurkishSignBuilder.Systems
                 StopMoving();
             else if (m_RenderSystem.Selected != null)
                 Apply(SelectionAction.Release);
+            else if (HasAutoSignGhost)
+                ClearAutoSign();
             else
                 SetMode(SignToolMode.None);
         }
@@ -313,7 +370,7 @@ namespace TurkishSignBuilder.Systems
             if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
                 Rotate();
 
-            UpdateGhost();
+            UpdateGhost(m_HasTarget ? GetSite() : null);
             if (overUI || !applyAction.WasPressedThisFrame())
                 return;
 
@@ -326,11 +383,10 @@ namespace TurkishSignBuilder.Systems
         private void UpdateReading()
         {
             m_TopologySystem.Hovered = null;
-            if (IsCursorOverUI || !GetRaycastResult(out Entity _, out RaycastHit hit)
-                || !RoadReader.TryRead(EntityManager, hit.m_HitEntity, hit.m_HitPosition, m_CityConfigurationSystem.leftHandTraffic, out var road))
+            if (IsCursorOverUI || !TryReadRoad(out var road, out _) || !road.HasValue)
                 return;
 
-            var point = new RoadTopologySystem.RoadPoint(road.Edge, road.T, !road.Reversed);
+            var point = ToPoint(road.Value);
             m_TopologySystem.Hovered = point;
             if (applyAction.WasPressedThisFrame())
                 m_TopologySystem.Read(point);
@@ -425,19 +481,18 @@ namespace TurkishSignBuilder.Systems
 
         private void UpdateTarget()
         {
-            m_HasTarget = GetRaycastResult(out Entity _, out RaycastHit hit);
+            m_HasTarget = TryReadRoad(out var target, out var ground);
             if (!m_HasTarget)
                 return;
 
-            // Kavşak yüzeyinde sahip düğümdür, ama m_HitEntity orada da eğriyi taşıyan yol parçasıdır.
-            m_OnRoad = RoadReader.TryRead(EntityManager, hit.m_HitEntity, hit.m_HitPosition, m_CityConfigurationSystem.leftHandTraffic, out var road);
-            if (!m_OnRoad)
+            m_OnRoad = target.HasValue;
+            if (!target.HasValue)
             {
-                m_FreePosition = hit.m_HitPosition;
+                m_FreePosition = ground;
                 return;
             }
 
-            m_Road = road;
+            var road = m_Road = target.Value;
             if (m_LoggedRoad == (road.Composition, road.Reversed))
                 return;
 
@@ -448,7 +503,7 @@ namespace TurkishSignBuilder.Systems
                 + FormattableString.Invariant($"lanes in cursor direction={profile.ForwardLaneCount} of {profile.Lanes.Count} ")
                 + $"[{string.Join("; ", profile.ForwardLanes.Select(l => FormattableString.Invariant($"{l.Center:0.0}")))}], "
                 + $"direction={(road.Reversed ? "against" : "along")} the curve, "
-                + FormattableString.Invariant($"{(profile.Surface.IsElevated ? "elevated deck" : "ground")}, surface left={profile.Surface.Left:0.00} m, right={profile.Surface.Right:0.00} m, lanes={profile.Surface.Lanes:0.00} m"));
+                + FormattableString.Invariant($"{(profile.Surface.IsConfined ? "posts inside the road" : "ground")}, zoned={profile.Sides.IsZoned}, barrier left={profile.Sides.LeftBarrier}, right={profile.Sides.RightBarrier}, surface left={profile.Surface.Left:0.00} m, right={profile.Surface.Right:0.00} m, lanes={profile.Surface.Lanes:0.00} m"));
         }
 
         private void Rotate()
@@ -463,7 +518,8 @@ namespace TurkishSignBuilder.Systems
             m_FreeHeading = Mathf.Repeat(m_FreeHeading + (Keyboard.current.shiftKey.isPressed ? 2 : 1) * FreeRotationStep, 360);
         }
 
-        private void UpdateGhost()
+        /// <summary>Paneldeki tasarımı verilen yerde gösterir; yer yoksa gizler.</summary>
+        private void UpdateGhost(SignSite site)
         {
             var config = m_UISystem.CurrentConfig;
             if (!ReferenceEquals(config, m_Config))
@@ -476,26 +532,27 @@ namespace TurkishSignBuilder.Systems
             }
 
             m_RenderSystem.GhostReplacesSelected = m_Moving;
-            if (m_HasTarget && m_Appearance != null)
-                m_RenderSystem.ShowGhost(m_Appearance, Place(GetSite(), m_Config, m_Appearance.Face));
+            if (site != null && m_Appearance != null)
+                m_RenderSystem.ShowGhost(m_Appearance, Place(site, m_Config, m_Appearance.Face));
             else
                 m_RenderSystem.HideGhost();
         }
 
-        private SignSite GetSite()
-        {
-            if (!m_OnRoad)
-                return SignSite.OnTerrain(ToVec3(m_FreePosition), m_FreeHeading);
+        private SignSite GetSite() => m_OnRoad ? CreateSite(m_Road, m_Flipped) : SignSite.OnTerrain(ToVec3(m_FreePosition), m_FreeHeading);
 
-            var heading = math.degrees(math.atan2(m_Road.Direction.x, m_Road.Direction.z));
-            return SignSite.OnRoad(m_Road.Profile, m_CityConfigurationSystem.leftHandTraffic, m_Flipped, ToVec3(m_Road.Position), heading);
+        private SignSite CreateSite(RoadTarget road, bool flipped)
+        {
+            var heading = math.degrees(math.atan2(road.Direction.x, road.Direction.z));
+            return SignSite.OnRoad(road.Profile, m_CityConfigurationSystem.leftHandTraffic, flipped, ToVec3(road.Position), heading);
         }
 
-        private SignPlacement Place(SignSite site, SignConfig config, SignFace face)
+        private SignPlacement Place(SignSite site, SignConfig config, SignFace face) => SignPlacement.Create(site, config, face, CreateGroundSampler());
+
+        /// <summary>Dünya noktasındaki arazi yüksekliği; arazi okunamıyorsa null.</summary>
+        private Func<Vec3, float> CreateGroundSampler()
         {
             var heights = m_TerrainSystem.GetHeightData();
-            return SignPlacement.Create(site, config, face,
-                heights.isCreated ? p => TerrainUtils.SampleHeight(ref heights, new float3(p.X, p.Y, p.Z)) : (Func<Vec3, float>)null);
+            return heights.isCreated ? p => TerrainUtils.SampleHeight(ref heights, new float3(p.X, p.Y, p.Z)) : (Func<Vec3, float>)null;
         }
 
         private static Vec3 ToVec3(float3 v) => new Vec3(v.x, v.y, v.z);

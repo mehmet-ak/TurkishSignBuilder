@@ -54,7 +54,7 @@ namespace TurkishSignBuilder.Tools
                     var name = Pick(s_Names);
                     switch (random.Next(structures ? 7 : 4))
                     {
-                        case 0: return Outside(name, distance, Chance(0.3));
+                        case 0: return Outside(name, distance, Chance(0.3), Chance(0.5));
                         case 1: return District(name, distance, highway && Chance(0.5), Chance(0.3));
                         case 2: case 3: return Road(name, distance, Chance(0.5), highway && Chance(0.3), Chance(0.3), Chance(0.4));
                         case 4: return Tunnel(name, Distance(500), Distance(9000));
@@ -78,18 +78,18 @@ namespace TurkishSignBuilder.Tools
                 report.Exit(direction, role, Pick(s_Names), highway ? Chance(0.8) : Chance(0.2), random.Next(1, 5), Targets(6, false));
             }
 
-            var profile = Chance(0.03) ? new RoadProfile(-3, 3, new RoadLane[0]) : highway ? OneWayRoad(lanes, Chance(0.2)) : TestReport.TwoWay(lanes, Pick(0, 0, 2, 6), Chance(0.2));
+            var profile = Chance(0.03) ? new RoadProfile(-3, 3, new RoadLane[0]) : highway ? OneWayRoad(lanes, Chance(0.2)) : Chance(0.5) ? Street(Math.Min(lanes, 3), lanes == 1 ? 16 : 24, Chance(0.1)) : TestReport.TwoWay(lanes, Pick(0, 0, 2, 6), Chance(0.2));
             var nearby = Enumerable.Range(0, random.Next(3)).Select(_ => new NearbySignSnapshot((float)(random.NextDouble() * 1000 - 500), Chance(0.5), default)).ToArray();
-            var input = new SignSuggestionInput(report.Build(), profile, nearby, Chance(0.5));
+            var input = new SignSuggestionInput(report.Build(), profile, nearby, Chance(0.5), Chance(0.5) ? Domain.RoadTheme.HighwayGreen : Domain.RoadTheme.StateRoadBlue, Chance(0.2));
             var suggestion = Program.Suggest(input, isScenario: false);
             if (suggestion.HasSuggestion)
-                CheckNames(suggestion, all);
+                CheckNames(suggestion, all.Concat(input.Report.Exits.Select(e => Road(e.RoadName, e.Distance))).ToList());
             return suggestion;
 
-            RoadProfile OneWayRoad(int count, bool elevated) => TestReport.OneWay(count, elevated);
+            RoadProfile OneWayRoad(int count, bool elevated) => TestReport.OneWay(count, elevated, Chance(0.2), Chance(0.2));
         }
 
-        /// <summary>Levhadaki her yazı, doğrudan gidilen adlı bir hedeften gelmelidir.</summary>
+        /// <summary>Levhadaki her yazı, doğrudan gidilen adlı bir hedeften veya kolun kendi yolundan gelmelidir.</summary>
         private static void CheckNames(SignSuggestionResult result, List<RoadDestination> all)
         {
             var config = result.SuggestedConfig;

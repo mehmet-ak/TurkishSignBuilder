@@ -29,6 +29,12 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Trafiğin gidiş yönü; yatay ve birim uzunlukta.</summary>
         public readonly float3 Direction;
 
+        /// <summary>Karşı yönde de trafik var.</summary>
+        public bool CanFlip => Profile != null && Profile.IsTwoWay;
+
+        /// <summary>Aynı noktanın karşı yönden okunmuş hali.</summary>
+        public RoadTarget Flipped() => new RoadTarget(Edge, T, Composition, Profile.Reverse(), !Reversed, Position, -Direction);
+
         public RoadTarget(Entity edge, float t, Entity composition, RoadProfile profile, bool reversed, float3 position, float3 direction)
         {
             Edge = edge;
@@ -68,6 +74,20 @@ namespace TurkishSignBuilder.Systems
             return true;
         }
 
+        /// <summary>Üstü açık, istinat duvarları arasındaki yol; kapalı tünel değildir.</summary>
+        public static bool IsSunken(EntityManager entities, Entity edge)
+        {
+            if (!entities.HasComponent<Composition>(edge))
+                return false;
+            var composition = entities.GetComponentData<Composition>(edge).m_Edge;
+            return entities.HasComponent<NetCompositionData>(composition) && IsSunken(entities.GetComponentData<NetCompositionData>(composition).m_Flags);
+        }
+
+        private static bool IsSunken(CompositionFlags flags)
+        {
+            return ((flags.m_Left | flags.m_Right) & CompositionFlags.Side.Lowered) != 0 && (flags.m_General & CompositionFlags.General.Tunnel) == 0;
+        }
+
         /// <summary>Eğri yönüne bakan kesit; X, eğrinin sağına doğru metredir.</summary>
         private static RoadProfile ReadProfile(EntityManager entities, Entity edge, Entity composition, float3 position, float cursorOffset, bool leftHandTraffic)
         {
@@ -100,18 +120,23 @@ namespace TurkishSignBuilder.Systems
                 lanes.Add(new RoadLane(center, width, forward));
             }
 
-            // Oyun köprü kesitini, köprülü rampalar dahil tüm segment için bu bayrakla işaretler.
-            var elevated = (data.m_Flags.m_General & CompositionFlags.General.Elevated) != 0;
+            // Oyun köprü kesitini, köprülü rampalar dahil tüm segment için bu bayrakla işaretler. Batık yolda ayaklar duvarların
+            // içinde durur; dışarıda, yol kenarında yukarıdaki arazi vardır. Parselli caddede ise dışarısı binanındır.
+            var isZoned = entities.HasComponent<RoadComposition>(composition) && (entities.GetComponentData<RoadComposition>(composition).m_Flags & Game.Prefabs.RoadFlags.EnableZoning) != 0;
+            var confined = isZoned || (data.m_Flags.m_General & CompositionFlags.General.Elevated) != 0 || IsSunken(data.m_Flags);
             float left = data.m_Width / 2 + data.m_MiddleOffset, right = data.m_Width / 2 - data.m_MiddleOffset;
-            if (elevated && entities.HasComponent<EdgeGeometry>(edge))
+            if (confined && entities.HasComponent<EdgeGeometry>(edge))
             {
                 var geometry = entities.GetComponentData<EdgeGeometry>(edge);
                 left = LimitToDeck(left, geometry.m_Start.m_Left, geometry.m_End.m_Left, position);
                 right = LimitToDeck(right, geometry.m_Start.m_Right, geometry.m_End.m_Right, position);
             }
 
-            return new RoadProfile(-left, right, lanes, new RoadSurface(elevated, ClampLevel(leftmost.Y), ClampLevel(rightmost.Y), ClampLevel(carriageway)));
+            return new RoadProfile(-left, right, lanes, new RoadSurface(confined, ClampLevel(leftmost.Y), ClampLevel(rightmost.Y), ClampLevel(carriageway)),
+                new RoadSides(HasBarrier(data.m_Flags.m_Left), HasBarrier(data.m_Flags.m_Right), isZoned));
         }
+
+        private static bool HasBarrier(CompositionFlags.Side side) => (side & CompositionFlags.Side.SoundBarrier) != 0;
 
         private const LaneFlags SurfaceLanes = LaneFlags.Road | LaneFlags.Pedestrian | LaneFlags.Track | LaneFlags.Parking;
 

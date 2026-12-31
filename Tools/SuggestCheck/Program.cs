@@ -33,6 +33,7 @@ namespace TurkishSignBuilder.Tools
                 Console.OutputEncoding = new UTF8Encoding(false);
                 Console.WriteLine("Runtime: " + (Type.GetType("Mono.Runtime") != null ? "Mono" : ".NET Framework"));
                 Scenarios.Run();
+                NearbyRoadChecks.Run();
                 GameScenarios.Run();
                 RandomReports.Run();
             }

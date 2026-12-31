@@ -23,26 +23,49 @@ namespace TurkishSignBuilder.Geometry
         public float Right => Center + Width / 2;
     }
 
-    /// <summary>Yol yüzeyinin, yol ekseni eğrisine göre kotları (metre) ve köprü tabliyesi olup olmadığı.</summary>
+    /// <summary>Yol yüzeyinin, yol ekseni eğrisine göre kotları (metre) ve iki yanının kapalı olup olmadığı.</summary>
     internal readonly struct RoadSurface
     {
         /// <summary>Ölçülmemiş yol; şeritler eğrinin 20 cm altında varsayılır, kaide yüzeyin üstünde asılı kalmaz.</summary>
         public static readonly RoadSurface Unknown = new RoadSurface(false, -0.2f, -0.2f, -0.2f);
 
-        public readonly bool IsElevated;
+        /// <summary>
+        /// Ayaklar yolun dışına konamaz: köprü tabliyesi, istinat duvarları arasındaki batık yol veya parselleri tam yol
+        /// kenarında başlayan cadde. Kayda yazılır; eski tabelaların kaydındaki değer, düzenlenseler de değişmez.
+        /// </summary>
+        public readonly bool IsConfined;
 
         /// <summary>En dıştaki şeritlerin (varsa kaldırımın) ve ortadaki taşıt yolunun kotu.</summary>
         public readonly float Left, Right, Lanes;
 
-        public RoadSurface(bool isElevated, float left, float right, float lanes)
+        public RoadSurface(bool isConfined, float left, float right, float lanes)
         {
-            IsElevated = isElevated;
+            IsConfined = isConfined;
             Left = left;
             Right = right;
             Lanes = lanes;
         }
 
-        public RoadSurface Mirrored() => new RoadSurface(IsElevated, Right, Left, Lanes);
+        public RoadSurface Mirrored() => new RoadSurface(IsConfined, Right, Left, Lanes);
+    }
+
+    /// <summary>Yolun kenarlarında bulunanlar. Yalnızca öneriyi etkiler, kayda yazılmaz.</summary>
+    internal readonly struct RoadSides
+    {
+        /// <summary>Kenarda ses bariyeri var; arkasına konan levha yoldan görünmez.</summary>
+        public readonly bool LeftBarrier, RightBarrier;
+
+        /// <summary>Parseller, dolayısıyla binalar tam yol kenarında başlar.</summary>
+        public readonly bool IsZoned;
+
+        public RoadSides(bool leftBarrier, bool rightBarrier, bool isZoned)
+        {
+            LeftBarrier = leftBarrier;
+            RightBarrier = rightBarrier;
+            IsZoned = isZoned;
+        }
+
+        public RoadSides Mirrored() => new RoadSides(RightBarrier, LeftBarrier, IsZoned);
     }
 
     /// <summary>
@@ -59,9 +82,11 @@ namespace TurkishSignBuilder.Geometry
         public float RightEdge { get; }
         public IReadOnlyList<RoadLane> Lanes { get; }
         public RoadSurface Surface { get; }
+        public RoadSides Sides { get; }
 
-        public RoadProfile(float leftEdge, float rightEdge, IEnumerable<RoadLane> lanes, RoadSurface? surface = null)
+        public RoadProfile(float leftEdge, float rightEdge, IEnumerable<RoadLane> lanes, RoadSurface? surface = null, RoadSides sides = default)
         {
+            Sides = sides;
             Surface = surface ?? RoadSurface.Unknown;
             LeftEdge = leftEdge;
             RightEdge = rightEdge;
@@ -83,16 +108,16 @@ namespace TurkishSignBuilder.Geometry
         /// <summary>Aynı yolun karşı yönden görünüşü.</summary>
         public RoadProfile Reverse()
         {
-            return new RoadProfile(-RightEdge, -LeftEdge, Lanes.Select(l => new RoadLane(-l.Center, l.Width, !l.Forward)), Surface.Mirrored());
+            return new RoadProfile(-RightEdge, -LeftEdge, Lanes.Select(l => new RoadLane(-l.Center, l.Width, !l.Forward)), Surface.Mirrored(), Sides.Mirrored());
         }
 
         /// <summary>Şerit yönleri korunarak sağı soluna çevrilmiş kesit.</summary>
         public RoadProfile Mirrored()
         {
-            return new RoadProfile(-RightEdge, -LeftEdge, Lanes.Select(l => new RoadLane(-l.Center, l.Width, l.Forward)), Surface.Mirrored());
+            return new RoadProfile(-RightEdge, -LeftEdge, Lanes.Select(l => new RoadLane(-l.Center, l.Width, l.Forward)), Surface.Mirrored(), Sides.Mirrored());
         }
 
-        public RoadProfile WithSurface(RoadSurface surface) => new RoadProfile(LeftEdge, RightEdge, Lanes, surface);
+        public RoadProfile WithSurface(RoadSurface surface) => new RoadProfile(LeftEdge, RightEdge, Lanes, surface, Sides);
 
         /// <summary>Kesitin verilen noktasındaki yüzeyin eğriye göre kotu.</summary>
         public float GetSurfaceAt(float x)

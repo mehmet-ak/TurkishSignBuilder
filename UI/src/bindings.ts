@@ -27,7 +27,8 @@ export type PlaqueColor = "Orange" | "Green" | "Blue" | "White";
 // Adlar Systems/SignToolMode.cs ile aynı olmalıdır.
 /** "Move": düzenlemede seçili tabela imlece alınmış durumda. */
 /** "Read": haritadan yol okunuyor; önceki mod altta bekler. */
-export type ToolMode = "None" | "Place" | "Edit" | "Move" | "Read";
+/** "AutoSign": tıklanan yolun ilerisine uygun levha önerilir. */
+export type ToolMode = "None" | "Place" | "Edit" | "Move" | "Read" | "AutoSign";
 export type SelectionAction = "Move" | "Clone" | "Delete" | "Release";
 
 // Adlar Topology/RoadAheadReport.cs ve Systems/RoadReading.cs ile aynı olmalıdır.
@@ -43,6 +44,20 @@ export type TurnDirection = "Straight" | "SlightRight" | "Right" | "SlightLeft" 
 export type ExitRole = "Ordinary" | "Mainline" | "Ramp" | "Fork";
 export type DestinationKind = "OutsideConnection" | "District" | "NamedRoad" | "Tunnel" | "Bridge";
 export type RoadReadAction = "Pick" | "FromSign" | "Flip" | "Close";
+
+// Adlar Suggestion/SignSuggestionResult.cs ve Systems/AutoSign.cs ile aynı olmalıdır.
+/** "None": levha önerildi. */
+export type SkipReason =
+    | "None"
+    | "DeadEnd"
+    | "TooCloseToDecision"
+    | "DuplicateNearbySign"
+    | "NoMeaningfulTargets"
+    | "LowConfidence"
+    | "UnsupportedRoad";
+export type AutoSignAction = "Confirm" | "Flip" | "Dismiss" | "SwitchColor";
+/** Zemini belirleyen: "None" otoyol değil, "Setting" oyuncunun seçimi, "RoadCode" yolun adındaki O- veya D- kodu. */
+export type ThemeChoice = "None" | "Setting" | "RoadCode";
 
 // Adlar Systems/SignLanguage.cs ile aynı olmalıdır.
 export type Language = "English" | "Turkish";
@@ -150,6 +165,18 @@ export interface RoadReport {
     exits: RoadExit[];
 }
 
+/** Akıllı Öneri'de son tıklanan noktanın sonucu; önerilen levha config$'dadır. Alan adları Systems/AutoSign.cs ile aynıdır. */
+export interface AutoSign {
+    skipReason: SkipReason;
+    /** Yüzde. */
+    confidence: number;
+    /** Yolun karşı yönünde de trafik var. */
+    canFlip: boolean;
+    /** Önerilen levhanın zemini. */
+    theme: RoadTheme;
+    themeChoice: ThemeChoice;
+}
+
 export const panelVisible$ = bindValue<boolean>(mod.id, "panelVisible", false);
 export const config$ = bindValue<SignConfig | null>(mod.id, "config", null);
 export const activePanel$ = bindValue<number>(mod.id, "activePanel", 0);
@@ -165,6 +192,7 @@ export const language$ = bindValue<Language>(mod.id, "language", "English");
 /** Kullanıcının kayıtlı şablonlarının adları; ad tektir ve şablonun kimliğidir. */
 export const userPresets$ = bindValue<string[]>(mod.id, "userPresets", []);
 export const roadReport$ = bindValue<RoadReport | null>(mod.id, "roadReport", null);
+export const autoSign$ = bindValue<AutoSign | null>(mod.id, "autoSign", null);
 
 export const setPanelVisible = (visible: boolean) => trigger(mod.id, "setPanelVisible", visible);
 export const setCarrier = (carrier: CarrierType) => trigger(mod.id, "setCarrier", carrier);
@@ -203,6 +231,7 @@ export const selectionAction = (action: SelectionAction) => trigger(mod.id, "sel
 export const undoPlacement = () => trigger(mod.id, "undoPlacement");
 export const clearPlacements = () => trigger(mod.id, "clearPlacements");
 export const readRoad = (action: RoadReadAction) => trigger(mod.id, "readRoad", action);
+export const autoSignAction = (action: AutoSignAction) => trigger(mod.id, "autoSignAction", action);
 export const setLanguage = (language: Language) => trigger(mod.id, "setLanguage", language);
 
 // Bölme sırası her zaman açıkça gönderilir; gecikmeli gönderilen yazı seçim değişse de doğru bölmeye işlenir.

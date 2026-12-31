@@ -98,7 +98,7 @@ namespace TurkishSignBuilder.Topology
         /// <summary>Tünel ve köprüde ardışık parçaların toplam uzunluğu; tabela yapının içindeyse kalan kısmı. Diğerlerinde 0.</summary>
         public float Length { get; }
 
-        /// <summary>Adı geçen yol otoyol.</summary>
+        /// <summary>Adı geçen yol otoyol; dış bağlantıda şehirden otoyolla çıkılıyor.</summary>
         public bool IsHighway { get; }
 
         /// <summary>Adı oyuncu verdi; değilse oyun üretti. İlçelerde bilinmez.</summary>

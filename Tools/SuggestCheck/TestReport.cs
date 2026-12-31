@@ -56,8 +56,13 @@ namespace TurkishSignBuilder.Tools
             return new RoadAheadReport(m_Road) { Decision = Decision, DecisionDistance = Distance, Flags = Flags, Ahead = m_Ahead, Exits = m_Exits };
         }
 
-        public static RoadDestination Outside(string name, float distance, bool detour = false) => Create(DestinationKind.OutsideConnection, name, distance, detour);
-        public static RoadDestination District(string name, float distance, bool landing = false, bool detour = false) => Create(DestinationKind.District, name, distance, detour, landing);
+        /// <param name="highway">Şehirden otoyolla çıkılıyor.</param>
+        public static RoadDestination Outside(string name, float distance, bool detour = false, bool highway = false)
+        {
+            return new RoadDestination(DestinationKind.OutsideConnection, name, distance, 1, isHighway: highway) { IsShortest = !detour };
+        }
+
+        public static RoadDestination District(string name, float distance, bool landing = false, bool detour = false) => new RoadDestination(DestinationKind.District, name, distance, 1, isLanding: landing) { IsShortest = !detour };
 
         public static RoadDestination Road(string name, float distance, bool custom = false, bool landing = false, bool detour = false, bool highway = false)
         {
@@ -71,16 +76,18 @@ namespace TurkishSignBuilder.Tools
             return new RoadDestination(DestinationKind.Bridge, name, distance, 1, length, isCustomName: custom, isBridgeAsset: asset);
         }
 
-        private static RoadDestination Create(DestinationKind kind, string name, float distance, bool detour, bool landing = false)
-        {
-            return new RoadDestination(kind, name, distance, 1, isLanding: landing) { IsShortest = !detour };
-        }
-
         /// <summary>Oyundaki kesitler: gidiş yönü şeritleri sağda.</summary>
-        public static RoadProfile OneWay(int lanes, bool elevated = false)
+        public static RoadProfile OneWay(int lanes, bool elevated = false, bool rightBarrier = false, bool leftBarrier = false)
         {
             var road = RoadProfile.CreateDefault(lanes);
-            return elevated ? road.WithSurface(new RoadSurface(true, -0.2f, -0.2f, -0.2f)) : road;
+            return new RoadProfile(road.LeftEdge, road.RightEdge, road.Lanes, elevated ? new RoadSurface(true, -0.2f, -0.2f, -0.2f) : road.Surface, new RoadSides(leftBarrier, rightBarrier, false));
+        }
+
+        /// <summary>Oyundaki parselli cadde: kesit genişliği, iki yönde eşit şerit ve kenarlarda park yeriyle kaldırım.</summary>
+        public static RoadProfile Street(int lanes, float width = 16, bool barrier = false)
+        {
+            return new RoadProfile(-width / 2, width / 2, Enumerable.Range(0, lanes).SelectMany(i => new[] { new RoadLane(1.5f + i * 3, 3, true), new RoadLane(-1.5f - i * 3, 3, false) }),
+                new RoadSurface(true, 0, 0, -0.2f), new RoadSides(false, barrier, true));
         }
 
         public static RoadProfile TwoWay(int lanes, float median = 0, bool elevated = false)

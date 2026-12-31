@@ -310,8 +310,8 @@ namespace TurkishSignBuilder.Tools
                 var signs = SignSaveFormat.Decode(data).Signs;
 
                 // Örneklerin engebeli arazisinde bazı yollar 1 m'den yüksektedir. Kayıttan okunan tabela yazıldığı gibi durur; kısa kaideye ancak düzenlenince geçer.
-                var ground = expected.Select((s, i) => !s.Placement.Site.IsElevated ? i : -1).Where(i => i >= 0).ToList();
-                Check($"all {signs.Count} signs keep the geometry they were saved with", signs.Count == expected.Count && signs.All(s => !s.Placement.Structure.IsCompact && !s.Placement.Site.IsElevated));
+                var ground = expected.Select((s, i) => !s.Placement.Site.IsConfined ? i : -1).Where(i => i >= 0).ToList();
+                Check($"all {signs.Count} signs keep the geometry they were saved with", signs.Count == expected.Count && signs.All(s => !s.Placement.Structure.IsCompact && !s.Placement.Site.IsConfined));
                 Check($"the {ground.Count} signs on ground roads and terrain are still placed exactly the same way", ground.Count > signs.Count / 4
                     && SameFields(ground.Select(i => expected[i]).ToList(), ground.Select(i => signs[i]).ToList()) && ground.All(i => SameMesh(expected[i], signs[i])));
                 Check("configs are unchanged", expected.Zip(signs, (a, b) => a.Config.Equals(b.Config)).All(e => e));
@@ -435,6 +435,9 @@ namespace TurkishSignBuilder.Tools
             {
                 // Türetilmiş ve kendine dönen özellikler (Vec3.Normalized, RoadProfile.ForwardLanes) veri değildir.
                 if (type == typeof(Vec3) && name.Length > 1 || type == typeof(RoadProfile) && name.StartsWith("Forward"))
+                    continue;
+                // Ses bariyeri ve parsel bilgisi yalnızca öneri anında okunur; yerleşime etkisi RoadSurface.IsConfined ile kayıttadır.
+                if (type == typeof(RoadProfile) && name == nameof(RoadProfile.Sides))
                     continue;
 
                 object x = read(a), y = read(b);

@@ -93,6 +93,11 @@
   max-height: 230rem;
 }
 
+// Ret nedeninin satırı; her tıklamada panel uzayıp kısalmaz.
+.content .notice-body {
+  max-height: 350rem;
+}
+
 // Yalnızca yerleştirirken veya bir tabela seçiliyken görünür.
 .fine-tuning {
   margin-top: 10rem;
@@ -265,9 +270,9 @@
   }
 }
 
-// Tooltip'in çocuğu; düğme kutuyu doldurur.
+// Tooltip'in çocuğu; düğme kutuyu doldurur. Genişlikler yazılara göredir, üçü tek satıra sığar.
 .read-action {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   margin-right: 4rem;
 
@@ -416,6 +421,50 @@
   .option {
     height: 26rem;
   }
+}
+
+// Önerinin özeti solda, düğmeleri sağda; ret nedeni göze batmaz.
+.auto-sign-bar {
+  .options {
+    flex: 0 0 auto;
+  }
+
+  .option {
+    flex: 0 0 auto;
+    padding: 0 8rem;
+  }
+
+  .confirm-action {
+    color: #141b22;
+    background-color: var(--accentColorNormal);
+  }
+}
+
+// Tooltip'in çocuğu; yalnızca renk karesi, yazı sığmaz.
+.auto-sign-bar .color-switch {
+  display: flex;
+  width: 28rem;
+  margin-right: 4rem;
+
+  .option {
+    flex: 1;
+    padding: 0;
+  }
+}
+
+.auto-sign-bar.quiet-bar {
+  min-height: 36rem;
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.auto-sign-summary {
+  flex: 1;
+  min-width: 0;
+  margin-right: 8rem;
+  font-size: 13rem;
+  white-space: nowrap;
+  color: white;
 }
 
 .selection-label {

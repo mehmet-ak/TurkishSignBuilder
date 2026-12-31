@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using TurkishSignBuilder.Domain;
+using TurkishSignBuilder.Rendering;
 using TurkishSignBuilder.Topology;
 
 namespace TurkishSignBuilder.Suggestion
@@ -25,8 +26,6 @@ namespace TurkishSignBuilder.Suggestion
         /// <summary>Bundan yakın yerin uzaklığı mesafe levhasına yazılmaz.</summary>
         private const float MinListedDistance = 500;
         private const int MaxListedTargets = 4;
-
-        private const float StateRoadSpeed = 70;
 
         /// <summary>Harfleri okunmayan levha ne kadar iyi olursa olsun önerilmez.</summary>
         private const float MaxUnreadableConfidence = 0.3f;
@@ -62,7 +61,11 @@ namespace TurkishSignBuilder.Suggestion
                 }
 
                 if (candidate.Confidence >= SignConfidence.Threshold)
+                {
+                    FillDrafts(candidate.Config);
                     return SignSuggestionResult.Suggest(candidate.Config, candidate.Confidence, candidate.Summary);
+                }
+
                 best = best == null || candidate.Confidence > best.Confidence ? candidate : best;
             }
 
@@ -71,6 +74,19 @@ namespace TurkishSignBuilder.Suggestion
             return HasMeaningfulTargets(input.Report)
                 ? SignSuggestionResult.Skip(SkipReason.LowConfidence, Invariant($"no sign fits here: {Describe(input.Report)}"))
                 : SignSuggestionResult.Skip(SkipReason.NoMeaningfulTargets, Invariant($"nothing worth writing: {Describe(input.Report)}"));
+        }
+
+        /// <summary>
+        /// Seçili şablonun kullanmadığı alanlara da önerinin kendi adlarını yazar. Levhada görünmezler; oyuncu onaylamadan
+        /// önce şablonu değiştirirse levha boş kalmaz.
+        /// </summary>
+        private static void FillDrafts(SignConfig config)
+        {
+            // Tek bölmenin metinleri ortak alanların kendisidir; onlara dokunmak levhayı değiştirirdi.
+            if (config.Destinations.Count == 0 && config.Panels.Count > 1)
+                config.Destinations = SignConfig.NormalizeDestinations(config.Panels.SelectMany(p => p.Blocks).SelectMany(b => b.Destinations));
+            if (config.PlaceName.Length == 0 && config.Destinations.Count > 0)
+                config.PlaceName = SignConfig.NormalizeName(config.Template == SignTemplate.DistanceKm ? SignLayout.SplitDistance(config.Destinations[0]).Name : config.Destinations[0]);
         }
 
         /// <summary>Hedeflere bakmadan verilen kesin retler.</summary>
@@ -107,7 +123,7 @@ namespace TurkishSignBuilder.Suggestion
             var isTunnel = structure.Kind == DestinationKind.Tunnel;
             var isNamed = !string.IsNullOrWhiteSpace(structure.Name);
             var genericName = isTunnel ? (input.PreferTurkish ? "Tünel" : "Tunnel") : input.PreferTurkish ? "Köprü" : "Bridge";
-            var config = CreateConfig(SignTemplate.StructureInfo, GetTheme(input));
+            var config = CreateConfig(SignTemplate.StructureInfo, GetColours(input).Ground);
             config.StructureName = SignConfig.NormalizeName(isNamed ? RoadCodes.ToSignText(structure.Name) : genericName);
             config.StructureLength = SignDistances.ToStructureLength(structure.Length);
             config.StructureFigure = isTunnel ? StructureFigure.Tunnel : IsViaduct(structure.Name) ? StructureFigure.None : StructureFigure.Bridge;
@@ -161,19 +177,19 @@ namespace TurkishSignBuilder.Suggestion
 
         private static SignConfig CreateExitAdvance(SignSuggestionInput input, SignArm ramp, string distance)
         {
-            var ground = GetTheme(input);
-            if (ramp.Arrow != ArrowType.ExitRight)
+            var colours = GetColours(input);
+            var blocks = SignPanels.CreateBlocks(ramp, colours);
+            if (ramp.Arrow != ArrowType.ExitRight || blocks.Count(b => b.BoxTheme.HasValue) > 1)
             {
-                // Çıkış şablonunun oku hep sağa bakar; soldaki çıkış tek bölmeli levhayla gösterilir.
-                var panels = SignPanels.Create(new List<SignArm> { ramp }, ground, input.RoadProfile.ForwardLaneCount);
+                // Çıkış şablonunun oku hep sağa bakar ve tek kutusu vardır; ötekiler tek bölmeli levhayla gösterilir.
+                var panels = SignPanels.Create(new List<SignArm> { ramp }, colours, input.RoadProfile.ForwardLaneCount);
                 panels[0].ExitDistance = distance;
-                return CreateOverhead(input, panels, ground);
+                return CreateOverhead(input, panels, colours.Ground);
             }
 
-            var config = CreateConfig(SignTemplate.ExitDiverge, ground);
+            var config = CreateConfig(SignTemplate.ExitDiverge, colours.Ground);
             config.ExitDistance = distance;
             config.LaneCount = SignConfig.NormalizeLaneCount(input.RoadProfile.ForwardLaneCount);
-            var blocks = SignPanels.CreateBlocks(ramp, ground);
             var plain = blocks.FirstOrDefault(b => b.BoxTheme == null);
             if (plain != null)
             {
@@ -190,7 +206,7 @@ namespace TurkishSignBuilder.Suggestion
             }
 
             // Mesafeli çıkış şablonu yol kenarı levhasıdır.
-            config.Carrier = CarrierType.TwinPost;
+            config.Carrier = GetRoadsideCarrier(input);
             return config;
         }
 
@@ -210,9 +226,12 @@ namespace TurkishSignBuilder.Suggestion
             var report = input.Report;
             var armCount = arms.Count;
             var shown = arms.Where(a => a.HasContent).ToList();
-            // Beşinci bir yön levhaya sığmaz; en az şey söyleyen yön düşer.
+            // Yalnızca düz oku kalan levha, adı bilinmeyen dönüşü yok sayardı.
+            if (shown.Count < armCount && shown.All(a => a.IsThrough))
+                return null;
+            // Beşinci bir yön levhaya sığmaz; en az şey söyleyen dönüş düşer.
             while (shown.Count > SignConfig.MaxPanels)
-                shown.Remove(shown.OrderBy(a => a.Quality).First());
+                shown.Remove(shown.Where(a => !a.IsThrough).OrderBy(a => a.Quality).First());
             shown.ForEach(a => a.KeepBestTargets(shown.Count <= 2 ? 3 : 2));
             bool IsWorthwhile() => shown.SelectMany(a => a.Targets).Any(t => t.IsMeaningful);
             if (!IsWorthwhile())
@@ -243,10 +262,10 @@ namespace TurkishSignBuilder.Suggestion
 
             SignConfig CreateConfig()
             {
-                var ground = GetTheme(input);
-                var panels = SignPanels.Create(shown, ground, input.RoadProfile.ForwardLaneCount);
+                var colours = GetColours(input);
+                var panels = SignPanels.Create(shown, colours, input.RoadProfile.ForwardLaneCount);
                 panels.ForEach(p => p.ExitDistance = exitDistance);
-                return CreateOverhead(input, panels, ground);
+                return CreateOverhead(input, panels, colours.Ground);
             }
         }
 
@@ -280,11 +299,11 @@ namespace TurkishSignBuilder.Suggestion
             if (targets.Count == 0)
                 return null;
 
-            var config = CreateConfig(SignTemplate.DistanceKm, GetTheme(input));
+            var config = CreateConfig(SignTemplate.DistanceKm, GetColours(input).Ground);
             config.LaneCount = SignConfig.NormalizeLaneCount(input.RoadProfile.ForwardLaneCount);
             config.RoadCode = string.Join(" ", RoadCodes.Parse(report.Road.Edge.RoadName).Codes);
             config.Destinations = targets.Select(t => SignDistances.ToRow(t.Text, t.Distance)).ToList();
-            config.Carrier = CarrierType.TwinPost;
+            config.Carrier = GetRoadsideCarrier(input);
             var decision = report.Has(RoadAheadFlags.DecisionOutOfRange) || IsJunction(report) ? 1 : 0.8f;
             return Create(config, SignConfidence.Combine(decision, targets.Average(t => t.Quality), 1), Invariant($"no junction within {report.DecisionDistance:0} m, {string.Join(", ", config.Destinations)}"));
         }
@@ -304,39 +323,34 @@ namespace TurkishSignBuilder.Suggestion
             return report.Ahead.Any(IsSignedStructure) || SignTarget.CreateAll(report.Ahead.Concat(report.Exits.SelectMany(e => e.Destinations))).Any(t => t.IsMeaningful);
         }
 
-        /// <summary>Levha zemini, tabelanın durduğu yolun sınıfıdır.</summary>
-        private static RoadTheme GetTheme(SignSuggestionInput input)
-        {
-            var report = input.Report;
-            if (report.Road.Has(RoadEdgeFlags.Highway))
-                return RoadTheme.HighwayGreen;
-            if (report.Road.Edge.SpeedLimit >= StateRoadSpeed || SignPanels.GetTheme(RoadCodes.Parse(report.Road.Edge.RoadName).Codes) == RoadTheme.StateRoadBlue)
-                return RoadTheme.StateRoadBlue;
-
-            // Büyük şehirde her sokaktan şehir dışına gidilebilir; ana yol, kendi devamı dışarı çıkan yoldur.
-            var continues = report.Ahead.Concat(report.Exits.Where(e => e.Direction == TurnDirection.Straight).SelectMany(e => e.Destinations));
-            var isMainRoad = input.RoadProfile.ForwardLaneCount > 1 && continues.Any(d => d.Kind == DestinationKind.OutsideConnection && d.IsShortest);
-            return isMainRoad ? RoadTheme.StateRoadBlue : RoadTheme.UrbanWhite;
-        }
+        private static SignColours GetColours(SignSuggestionInput input) => SignColours.Create(input.Report.Road, input.HighwayTheme);
 
         /// <summary>
-        /// Şerit üstü levha ancak her bölmenin altında bir şerit varsa asılır; dar yolda aynı bölmeler yol kenarında, çift
-        /// direkte durur. T konsol önerilmez: levhasını refüje ortaladığı için yarısı karşı yönün üstüne gelir. Geniş refüjde
-        /// portalın sol ayağı zaten refüje oturur.
+        /// Çok bölmeli levha portaldadır, tek bölmeli olan iki şeritte L konsolda. Parselli caddede levhanın sığacağı tek yer
+        /// kaldırımdır: orada çok bölmelinin harfleri okunmayacak kadar küçülür, tek bölmeli rahat sığar. Parselsiz dar yolda
+        /// ise bölmelerin altında şerit yoktur; yolun dışında, çift direkte dururlar. T konsol önerilmez: levhasını refüje
+        /// ortaladığı için yarısı karşı yönün üstüne gelir.
         /// </summary>
         private static CarrierType GetOverheadCarrier(SignSuggestionInput input, int panels)
         {
             var lanes = input.RoadProfile.ForwardLaneCount;
-            if (panels > lanes || lanes == 1)
-                return CarrierType.TwinPost;
+            if (input.RoadProfile.Sides.IsZoned || panels > lanes || lanes == 1)
+                return panels > 1 && (input.RoadProfile.Sides.IsZoned || input.HasBarrier) ? CarrierType.FullGantry : GetRoadsideCarrier(input);
             return panels > 1 || (lanes > 2 && input.Report.Road.Has(RoadEdgeFlags.Highway)) ? CarrierType.FullGantry : CarrierType.CantileverL;
         }
 
-        /// <summary>İsim levhaları dar yolda tek direktedir; uzun ad tek direğin levhasında okunmaz.</summary>
-        private static CarrierType GetRoadsideCarrier(SignSuggestionInput input, string name)
+        /// <summary>
+        /// Yol kenarı levhası. Ses bariyerinin arkasında kalacaksa yolun üstüne asılır: levha 5,5 m'den yukarıdadır, bariyerin
+        /// üstünden geçen kolu dar yolda konsol, geniş yolda portal taşır.
+        /// </summary>
+        /// <param name="name">İsim levhasının adı. Dar caddede tek direk yeter; uzun ad tek direğin levhasında okunmaz.</param>
+        private static CarrierType GetRoadsideCarrier(SignSuggestionInput input, string name = null)
         {
-            var isNarrow = input.RoadProfile.ForwardLaneCount == 1 && !input.Report.Road.Has(RoadEdgeFlags.Highway);
-            return isNarrow && name.Length <= MaxSinglePostName ? CarrierType.SinglePost : CarrierType.TwinPost;
+            var lanes = input.RoadProfile.ForwardLaneCount;
+            if (input.HasBarrier)
+                return lanes > 2 ? CarrierType.FullGantry : CarrierType.CantileverL;
+            var isNarrow = lanes == 1 && !input.Report.Road.Has(RoadEdgeFlags.Highway);
+            return isNarrow && name != null && name.Length <= MaxSinglePostName ? CarrierType.SinglePost : CarrierType.TwinPost;
         }
 
         private static SignConfig CreateOverhead(SignSuggestionInput input, List<SignPanelConfig> panels, RoadTheme ground)

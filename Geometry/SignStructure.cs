@@ -198,7 +198,7 @@ namespace TurkishSignBuilder.Geometry
         /// </summary>
         private static float GetOuterPost(CarrierType carrier, RoadProfile road)
         {
-            return road.Surface.IsElevated ? road.RightEdge - ParapetWidth - GetFooting(carrier, true).Width : road.RightEdge + RoadsideGap;
+            return road.Surface.IsConfined ? road.RightEdge - ParapetWidth - GetFooting(carrier, true).Width : road.RightEdge + RoadsideGap;
         }
 
         private static SignStructure CreateGantry(SignFace face, RoadProfile road)
@@ -274,7 +274,7 @@ namespace TurkishSignBuilder.Geometry
             var scale = Math.Min(twin ? TwinPostLetter : SinglePostLetter,
                 Math.Min((twin ? MaxTwinPostWidth : MaxSinglePostWidth) / width, (twin ? MaxTwinPostHeight : MaxSinglePostHeight) / height));
             var clearance = twin ? TwinPostClearance : SinglePostClearance;
-            if (road.Surface.IsElevated)
+            if (road.Surface.IsConfined)
                 return CreateOnDeck(carrier, clearance, scale, width, road);
 
             var half = width * scale / 2;

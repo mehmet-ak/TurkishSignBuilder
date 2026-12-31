@@ -12,25 +12,20 @@ namespace TurkishSignBuilder.Suggestion
         private const int MaxCodes = 2;
 
         /// <param name="lanes">Gidiş yönündeki şerit sayısı.</param>
-        public static List<SignPanelConfig> Create(List<SignArm> arms, RoadTheme ground, int lanes)
+        public static List<SignPanelConfig> Create(List<SignArm> arms, SignColours colours, int lanes)
         {
             var spans = ShareLanes(arms, lanes);
-            return arms.Select((arm, i) => new SignPanelConfig { LaneSpan = spans[i], Theme = ground, ArrowType = arm.Arrow, Blocks = CreateBlocks(arm, ground) }).ToList();
+            return arms.Select((arm, i) => new SignPanelConfig { LaneSpan = spans[i], Theme = colours.Ground, ArrowType = arm.Arrow, Blocks = CreateBlocks(arm, colours) }).ToList();
         }
 
-        /// <summary>
-        /// Hedefler doğrudan zemine, başka yol sınıfına götürenler o sınıfın kutusuna yazılır: beyaz levhada otoyola giden kol
-        /// yeşil, şehir dışına giden cadde mavi kutudur.
-        /// </summary>
-        public static List<SignContentBlock> CreateBlocks(SignArm arm, RoadTheme ground)
+        /// <summary>Zeminle aynı sınıftaki hedefler doğrudan zemine, ötekiler kendi sınıflarının kutusuna yazılır.</summary>
+        public static List<SignContentBlock> CreateBlocks(SignArm arm, SignColours colours)
         {
-            var road = GetTheme(arm.RoadCodes) ?? (arm.IsHighway ? RoadTheme.HighwayGreen : (RoadTheme?)null);
             var blocks = new List<SignContentBlock> { new SignContentBlock() };
-            AddCodes(GetBlock(road), arm.RoadCodes);
+            AddCodes(GetBlock(GetTheme(arm.RoadCodes) ?? (arm.IsHighway ? colours.Highway : colours.Ground)), arm.RoadCodes);
             foreach (var target in arm.Targets)
             {
-                var isOutside = target.Rank == TargetRank.OutsideConnection;
-                var block = GetBlock(GetTheme(target.Codes) ?? road ?? (isOutside && ground == RoadTheme.UrbanWhite ? RoadTheme.StateRoadBlue : (RoadTheme?)null));
+                var block = GetBlock(GetTheme(target, arm, colours));
                 AddCodes(block, target.Codes);
                 if (target.Text.Length > 0)
                     block.Destinations.Add(Shorten(target.Text, SignConfig.MaxDestinationLength));
@@ -38,12 +33,12 @@ namespace TurkishSignBuilder.Suggestion
 
             return blocks.Where(b => b.RoadCode.Length > 0 || b.Destinations.Count > 0).Take(SignPanelConfig.MaxBlocks).ToList();
 
-            SignContentBlock GetBlock(RoadTheme? theme)
+            SignContentBlock GetBlock(RoadTheme theme)
             {
-                theme = theme == ground ? null : theme;
-                var block = blocks.FirstOrDefault(b => b.BoxTheme == theme);
+                var box = theme == colours.Ground ? null : (RoadTheme?)theme;
+                var block = blocks.FirstOrDefault(b => b.BoxTheme == box);
                 if (block == null)
-                    blocks.Add(block = new SignContentBlock { BoxTheme = theme });
+                    blocks.Add(block = new SignContentBlock { BoxTheme = box });
                 return block;
             }
 
@@ -51,6 +46,31 @@ namespace TurkishSignBuilder.Suggestion
             {
                 var codes = block.RoadCode.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Concat(values);
                 block.RoadCode = string.Join(" ", codes.Distinct().Take(MaxCodes));
+            }
+        }
+
+        /// <summary>
+        /// Hedefin sınıfı. Otoyola giren kolun bütün hedefleri otoyoldur; otoyoldayken şehirden otoyolla çıkılanlar ve yalnızca
+        /// yanından geçilen ilçeler zeminde kalır, inilen ilçe ve caddeler şehir içidir.
+        /// </summary>
+        private static RoadTheme GetTheme(SignTarget target, SignArm arm, SignColours colours)
+        {
+            if (GetTheme(target.Codes) is RoadTheme coded)
+                return coded;
+            // Kolun kendi kodu, o yolla gidilen otoyol hedeflerinin de sınıfıdır: mavi levhada O-4 ve ulaştığı şehir aynı yeşil kutudadır.
+            var highway = GetTheme(arm.RoadCodes) ?? colours.Highway;
+            if (arm.IsHighway && !colours.IsOnHighway)
+                return highway;
+            switch (target.Rank)
+            {
+                case TargetRank.OutsideConnection:
+                    return colours.IsOnHighway && target.IsHighway ? highway : RoadTheme.StateRoadBlue;
+                case TargetRank.District:
+                    return colours.IsOnHighway && arm.IsHighway ? highway : RoadTheme.UrbanWhite;
+                case TargetRank.LandingDistrict:
+                    return RoadTheme.UrbanWhite;
+                default:
+                    return arm.IsOwnRoad(target) ? colours.Ground : target.IsHighway ? highway : RoadTheme.UrbanWhite;
             }
         }
 

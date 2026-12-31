@@ -101,7 +101,7 @@ namespace TurkishSignBuilder.Topology
         /// <summary>Yolun veya yapının adını oyuncu verdi; değilse oyun üretti.</summary>
         public bool IsCustomName { get; set; }
 
-        /// <summary>Tünelin veya köprünün yoldan ayrı kendi adı; yoksa null.</summary>
+        /// <summary>Tünelin veya köprünün kendi adı; yoksa null. Tünelinki yolun adıyla aynı olabilir (<see cref="TunnelName"/>).</summary>
         public string StructureName { get; set; }
 
         /// <summary>km/sa</summary>
