@@ -4,6 +4,7 @@ import { FOCUS_DISABLED } from "cs2/input";
 import { Button, Panel, Portal, Scrollable, Tooltip } from "cs2/ui";
 import { useState } from "react";
 import {
+    autoSign$,
     CarrierType,
     config$,
     hasSelection$,
@@ -157,7 +158,12 @@ export const SignPanel = () => {
     const config = useValue(config$);
     const previewImage = useValue(previewImage$);
     const hasSelection = useValue(hasSelection$);
-    const isPlacing = useValue(toolMode$) === "Place";
+    const mode = useValue(toolMode$);
+    const autoSign = useValue(autoSign$);
+    const isPlacing = mode === "Place";
+    // Önerinin önizlemesi de seçili tabela gibi yerinde durur ve ince ayarı yapılır.
+    const suggestion = mode === "AutoSign" ? autoSign : null;
+    const isAdjusting = hasSelection || suggestion?.skipReason === "None";
     const [showPresets, setShowPresets] = useState(false);
 
     if (!visible || !config) return null;
@@ -210,12 +216,13 @@ export const SignPanel = () => {
                         className={classNames(
                             styles.body,
                             isPlacing && styles.placingBody,
-                            hasSelection && styles.selectionBody
+                            isAdjusting && styles.selectionBody,
+                            suggestion && !isAdjusting && styles.noticeBody
                         )}
                     >
                         {showPresets ? <PresetList /> : <TemplateFields config={config} strings={strings} />}
                     </Scrollable>
-                    {(isPlacing || hasSelection) && <FineTuning config={config} />}
+                    {(isPlacing || isAdjusting) && <FineTuning config={config} />}
                     <PlacementBar />
                 </div>
             </Panel>

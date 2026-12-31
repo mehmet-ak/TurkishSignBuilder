@@ -171,7 +171,9 @@ namespace TurkishSignBuilder.Systems
             var section = m_Entities.GetComponentData<NetCompositionData>(composition);
             if ((section.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0)
                 edge.Flags |= RoadEdgeFlags.Tunnel;
-            else if ((section.m_Flags.m_General & CompositionFlags.General.Elevated) != 0 || m_Entities.HasComponent<BridgeData>(prefab))
+            else if (m_Entities.HasComponent<BridgeData>(prefab))
+                edge.Flags |= RoadEdgeFlags.Bridge | RoadEdgeFlags.BridgeAsset; // Yalnızca Game.Prefabs.Bridge taşıyan yollarda bulunur.
+            else if ((section.m_Flags.m_General & CompositionFlags.General.Elevated) != 0)
                 edge.Flags |= RoadEdgeFlags.Bridge;
             if (forward > 0 && backward > 0 && (section.m_State & CompositionState.SeparatedCarriageways) != 0)
                 edge.Flags |= RoadEdgeFlags.Divided;
@@ -182,7 +184,45 @@ namespace TurkishSignBuilder.Systems
                 edge.StructureName = name.Text;
             else
                 edge.RoadName = name.Text;
+            if ((edge.Flags & RoadEdgeFlags.Tunnel) != 0)
+                ReadTunnelName(entity, edge, name);
             return edge;
+        }
+
+        private void ReadTunnelName(Entity entity, RoadEdge edge, GameName road)
+        {
+            var isSegmentNamed = m_Names.TryGetCustomName(entity, out var segmentName);
+            edge.StructureName = TunnelName.Find(isSegmentNamed ? segmentName : null, road.IsCustom ? road.Text : null, road.IsCustom && IsTunnelOnly(entity));
+            edge.IsCustomName |= edge.StructureName != null && isSegmentNamed;
+        }
+
+        /// <summary>Parçanın ait olduğu adlı yolun bütün parçaları tünel.</summary>
+        private bool IsTunnelOnly(Entity edge)
+        {
+            var road = m_Entities.GetComponentData<Aggregated>(edge).m_Aggregate;
+            if (!m_Entities.HasBuffer<AggregateElement>(road))
+                return false;
+            foreach (var element in m_Entities.GetBuffer<AggregateElement>(road, isReadOnly: true))
+            {
+                if (!m_Entities.HasComponent<Composition>(element.m_Edge))
+                    return false;
+                var section = m_Entities.GetComponentData<Composition>(element.m_Edge).m_Edge;
+                if (!m_Entities.HasComponent<NetCompositionData>(section) || (m_Entities.GetComponentData<NetCompositionData>(section).m_Flags.m_General & CompositionFlags.General.Tunnel) == 0)
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Yol ekseninde, eğrinin yönünde yaklaşık 5 metrede bir noktalar.</summary>
+        public IReadOnlyList<Vec3> SampleAxis(int id)
+        {
+            const float step = 5;
+            const int maxSteps = 200;
+
+            var curve = m_Entities.GetComponentData<Curve>(m_ById[id]);
+            var steps = math.clamp((int)math.ceil(curve.m_Length / step), 1, maxSteps);
+            return Enumerable.Range(0, steps + 1).Select(i => ToVec3(MathUtils.Position(curve.m_Bezier, (float)i / steps))).ToList();
         }
 
         /// <summary>

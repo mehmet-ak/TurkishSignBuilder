@@ -19,6 +19,7 @@ namespace TurkishSignBuilder.Tools
             RingRoundabout();
             NodeRoundabout();
             Structures();
+            ViaductToBridge();
             DistrictBorder();
             LandingDistrict();
             LandingStreet();
@@ -58,6 +59,7 @@ namespace TurkishSignBuilder.Tools
             var toStreet = 300 + ramp.Step.Edge.Length + (float)Math.Sqrt(120 * 120 + 50 * 50);
             Is("unnamed ramp leads to the named street and the district", ramp.RoadName == null
                 && Has(ramp, DestinationKind.NamedRoad, "Bağdat Caddesi", toStreet) && Has(ramp, DestinationKind.District, "Kadıköy", toStreet), report);
+            Is("it leaves the city as a highway", report.Exits[1].Destinations[0].IsHighway && !ramp.Destinations.Any(d => d.Kind == DestinationKind.OutsideConnection), report);
             Is("mainline leads out of the city at 1500 m", Has(report.Exits[1], DestinationKind.OutsideConnection, "Ankara", 1500) && report.Exits[1].Destinations.Count == 1, report);
         }
 
@@ -206,6 +208,28 @@ namespace TurkishSignBuilder.Tools
             Is("inside the tunnel the remaining length is given", inside.Distance == 0 && Near(inside.Length, 450), inside);
             var near = Program.Analyze(city, new GraphQuery(1, 0, true) { MaxDistance = 600 }).Ahead.Single();
             Is("the length is not cut by the search distance", Near(near.Distance, 400) && Near(near.Length, 950), near);
+        }
+
+        /// <summary>Viyadükteki sürücü, ilerideki gerçek köprünün henüz üstünde değildir.</summary>
+        private static void ViaductToBridge()
+        {
+            Title("6b. Viaduct leading to a real bridge");
+            var city = new TestCity();
+            float[] ends = { 0, 400, 700, 1000, 1200, 2600 };
+            for (var i = 0; i < ends.Length; i++)
+                city.Node(i + 1, 0, ends[i]);
+            const RoadEdgeFlags asset = Bridge | RoadEdgeFlags.BridgeAsset;
+            var flags = new[] { Bridge, asset, asset, Bridge, RoadEdgeFlags.None };
+            for (var i = 0; i < flags.Length; i++)
+                city.Highway(i + 1, i + 1, i + 2, "O-4", flags: flags[i]);
+
+            string Bridges(RoadAheadReport report) => string.Join(" | ", report.Ahead.Where(d => d.Kind == DestinationKind.Bridge).Select(d => $"{d.Name ?? "?"} @{d.Distance:0} L{d.Length:0}{(d.IsBridgeAsset ? " real" : "")}"));
+            var report = Analyze(city, 0.5f);
+            Is("the bridge starts where the viaduct ends and has its own length", Bridges(report) == "? @0 L200 | ? @200 L600 real | ? @800 L200", report);
+            city.Edges[2].StructureName = "Emerald Bridge";
+            Is("a name on one part of it belongs to all of it", Bridges(Analyze(city, 0.5f)) == "? @0 L200 | Emerald Bridge @200 L600 real | ? @800 L200", Bridges(Analyze(city, 0.5f)));
+            city.Edges[0].StructureName = city.Edges[1].StructureName = "Emerald Bridge";
+            Is("an approach with the same name is part of it", Bridges(Analyze(city, 0.5f)) == "Emerald Bridge @0 L800 real | ? @800 L200", Bridges(Analyze(city, 0.5f)));
         }
 
         private static void DistrictBorder()

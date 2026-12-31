@@ -77,11 +77,11 @@ namespace TurkishSignBuilder.Geometry.Unity
             if (m_HasConcrete)
                 DrawSubmesh(SignModelData.ConcreteSubmesh, materials.Concrete, tint);
             for (var i = 0; i < Appearance.FaceMaterials.Count; i++)
-                DrawSubmesh(SignModelData.FirstPlateSubmesh + i, Appearance.FaceMaterials[i], look == SignLook.Ghost ? tint : null);
+                DrawSubmesh(SignModelData.FirstPlateSubmesh + i, Appearance.FaceMaterials[i], look == SignLook.Ghost ? tint : materials.NoTint);
 
             var frame = materials.GetFrame(look);
             if (frame != null)
-                Graphics.DrawMesh(m_Frame, matrix, frame, 0, null, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.BlendProbes);
+                Graphics.DrawMesh(m_Frame, matrix, frame, 0, null, 0, materials.NoTint, ShadowCastingMode.Off, false, null, LightProbeUsage.BlendProbes);
 
             void DrawSubmesh(int submesh, Material material, MaterialPropertyBlock properties)
             {

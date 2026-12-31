@@ -65,6 +65,7 @@ namespace TurkishSignBuilder.Tools
             CheckPlacement(editorType, editor);
             CheckLanguage(editorType, editor);
             CheckRoadReport(mod, editorType, editor, File.ReadAllText(bindingsPath));
+            CheckAutoSign(mod, editorType, editor, bindingsPath);
             CheckReset(editorType, editor);
             CheckDictionaries(mod, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(bindingsPath)), "locale"));
             CheckSettings(mod);
@@ -214,8 +215,16 @@ namespace TurkishSignBuilder.Tools
             Expect("shared fields reach the single panel", "\"panels\":[{\"laneSpan\":4,\"theme\":\"HighwayGreen\",\"arrowType\":\"DownLane\",\"exitDistance\":\"\",\"junctionNo\":\"\",\"junctionColor\":\"Orange\",\"blocks\":[{\"boxTheme\":\"None\",\"roadCode\":\"D.100\",\"destinations\":[\"Kadıköy\"]");
             Trigger("setPanelTheme", 0, "StateRoadBlue");
 
+            Trigger("setPanelLaneSpan", 0, 5);
+            ExpectSpans("a single panel over 5 lanes", 5, 0, 5);
+            Trigger("setPanelLaneSpan", 0, 7);
+            ExpectSpans("7 lanes become 6", 6, 0, 6);
             Trigger("addPanel");
-            ExpectSpans("add takes a lane from the widest panel at 4 lanes", 4, 1, 3, 1);
+            ExpectSpans("add takes a lane from the widest panel at 6 lanes", 6, 1, 5, 1);
+            Trigger("setLaneCount", 5);
+            ExpectSpans("5 lanes: 4 + 1", 5, 1, 4, 1);
+            Trigger("setPanelLaneSpan", 0, 3);
+            ExpectSpans("each panel has its own share", 4, 1, 3, 1);
             Trigger("setPanelTheme", 1, "UrbanWhite");
             Trigger("setPanelArrowType", 1, "ExitRight");
             Trigger("setBlockRoadCode", 1, 0, "d.575");
@@ -228,15 +237,17 @@ namespace TurkishSignBuilder.Tools
 
             CheckBlocks();
 
-            Trigger("setPanelLaneSpan", 1, 2);
-            ExpectSpans("widening takes lanes from the other panel", 4, 1, 2, 2);
+            Trigger("setPanelLaneSpan", 1, 3);
+            ExpectSpans("3 + 3", 6, 1, 3, 3);
             Trigger("setPanelLaneSpan", 1, 4);
-            ExpectSpans("every other panel keeps one lane", 4, 1, 1, 3);
+            ExpectSpans("widening takes lanes from the other panel", 6, 1, 2, 4);
+            Trigger("setPanelLaneSpan", 1, 6);
+            ExpectSpans("every other panel keeps one lane", 6, 1, 1, 5);
             Trigger("setPanelLaneSpan", 1, 1);
-            ExpectSpans("total may drop below 4", 2, 1, 1, 1);
+            ExpectSpans("total may drop below 6", 2, 1, 1, 1);
             Trigger("selectPanel", 0);
             Trigger("addPanel");
-            ExpectSpans("add below 4 lanes adds a lane next to the selected panel", 3, 1, 1, 1, 1);
+            ExpectSpans("add below 6 lanes adds a lane next to the selected panel", 3, 1, 1, 1, 1);
             Trigger("addPanel");
             Trigger("addPanel");
             ExpectSpans("fifth panel is refused", 4, 2, 1, 1, 1, 1);
@@ -250,6 +261,12 @@ namespace TurkishSignBuilder.Tools
             Trigger("removePanel", 1);
             Trigger("removePanel", 0);
             ExpectSpans("last panel cannot be removed", 4, 0, 4);
+
+            Trigger("setLaneCount", 6);
+            ExpectSpans("the shared lane count goes up to 6", 6, 0, 6);
+            Trigger("setLaneCount", 9);
+            ExpectSpans("and no further", 6, 0, 6);
+            Trigger("setLaneCount", 4);
 
             var before = ConfigJson();
             Trigger("setPanelTheme", 0, "7");

@@ -2,8 +2,10 @@ import classNames from "classnames";
 import { useValue } from "cs2/api";
 import { Tooltip } from "cs2/ui";
 import {
+    autoSign$,
     canUndo$,
     clearPlacements,
+    config$,
     hasSelection$,
     placedCount$,
     readRoad,
@@ -16,10 +18,11 @@ import {
 } from "bindings";
 import { Strings, useStrings } from "locale";
 import { Action, ConfirmAction } from "./action";
+import { AutoSignBar } from "./auto-sign-bar";
 import styles from "./sign-panel.module.scss";
 import { commitPendingText } from "./text-field";
 
-const getHint = (strings: Strings, mode: ToolMode, hasSelection: boolean) => {
+const getHint = (strings: Strings, mode: ToolMode, hasSelection: boolean, hasGhost: boolean) => {
     switch (mode) {
         case "Place":
             return strings.placeHint;
@@ -27,6 +30,8 @@ const getHint = (strings: Strings, mode: ToolMode, hasSelection: boolean) => {
             return strings.moveHint;
         case "Read":
             return strings.readHint;
+        case "AutoSign":
+            return hasGhost ? strings.autoSignGhostHint : strings.autoSignHint;
         case "Edit":
             return hasSelection ? strings.editHint : strings.selectHint;
         default:
@@ -56,12 +61,24 @@ const SelectionBar = ({ moving }: { moving: boolean }) => {
     );
 };
 
-/** Önündeki yolu inceleme düğmeleri; sonuç ayrı kartta açılır. */
-const ReadBar = ({ reading, hasSelection }: { reading: boolean; hasSelection: boolean }) => {
+interface ReadBarProps {
+    reading: boolean;
+    hasSelection: boolean;
+    suggesting: boolean;
+    onToggleAutoSign: () => void;
+}
+
+/** Yolu okuyan araçlar: levha önerisi ve önündeki yolun incelenmesi. İncelemenin sonucu ayrı kartta açılır. */
+const ReadBar = ({ reading, hasSelection, suggesting, onToggleAutoSign }: ReadBarProps) => {
     const strings = useStrings();
 
     return (
         <div className={classNames(styles.options, styles.readBar)}>
+            <Tooltip tooltip={strings.autoSignTooltip}>
+                <div className={styles.readAction}>
+                    <Action label={strings.autoSign} selected={suggesting} onSelect={onToggleAutoSign} />
+                </div>
+            </Tooltip>
             <Tooltip tooltip={strings.readRoadTooltip}>
                 <div className={styles.readAction}>
                     <Action label={strings.readRoad} selected={reading} onSelect={() => readRoad("Pick")} />
@@ -83,9 +100,12 @@ export const PlacementBar = () => {
     const count = useValue(placedCount$);
     const canUndo = useValue(canUndo$);
     const hasSelection = useValue(hasSelection$);
+    const config = useValue(config$);
+    const autoSign = useValue(autoSign$);
+    const suggesting = mode === "AutoSign";
 
     // Açık olan modun düğmesi aracı kapatır; taşırken Seç / Düzenle yalnızca taşımadan vazgeçer.
-    const toggle = (target: "Place" | "Edit") => () => {
+    const toggle = (target: "Place" | "Edit" | "AutoSign") => () => {
         commitPendingText();
         setToolMode(mode === target ? "None" : target);
     };
@@ -93,6 +113,7 @@ export const PlacementBar = () => {
     return (
         <div className={styles.placementBar}>
             {hasSelection && <SelectionBar moving={mode === "Move"} />}
+            {suggesting && autoSign && config && <AutoSignBar result={autoSign} config={config} />}
             <div className={styles.options}>
                 <Action
                     className={styles.modeAction}
@@ -109,9 +130,14 @@ export const PlacementBar = () => {
                 <Action label={strings.undo} disabled={!canUndo} onSelect={undoPlacement} />
                 <ConfirmAction label={strings.clearAll} disabled={count === 0} onConfirm={clearPlacements} />
             </div>
-            <ReadBar reading={mode === "Read"} hasSelection={hasSelection} />
+            <ReadBar
+                reading={mode === "Read"}
+                hasSelection={hasSelection}
+                suggesting={suggesting}
+                onToggleAutoSign={toggle("AutoSign")}
+            />
             <div className={styles.placementStatus}>
-                <div className={styles.hint}>{getHint(strings, mode, hasSelection)}</div>
+                <div className={styles.hint}>{getHint(strings, mode, hasSelection, autoSign?.skipReason === "None")}</div>
                 <div className={styles.hint}>{strings.signCount(count)}</div>
             </div>
         </div>

@@ -22,7 +22,7 @@ namespace TurkishSignBuilder.Topology
         private readonly HashSet<int> m_OutsideNodes = new HashSet<int>();
 
         /// <summary>Yerel sınırların durdurduğu otoyol ve arter kenarları, sonlarına mesafeyle; ikinci kademe buradan sürer.</summary>
-        private readonly List<(float End, RoadStep Step)> m_Frontier = new List<(float End, RoadStep Step)>();
+        private readonly List<(float End, RoadStep Step, SplitSide Side)> m_Frontier = new List<(float End, RoadStep Step, SplitSide Side)>();
 
         /// <summary>Otoyoldan inilen, henüz adlı bir caddeye varmamış adsız sokaklar.</summary>
         private readonly HashSet<RoadStep> m_UnnamedLandings = new HashSet<RoadStep>();
@@ -74,7 +74,10 @@ namespace TurkishSignBuilder.Topology
         /// <param name="blocked">Geri dönülmeyecek düğümler; yoksa kol, kavşaktan geçip öteki kolların hedeflerini toplar.</param>
         public void Explore(RoadStep entry, RoadExit exit, DistrictPair districts, ICollection<int> blocked, int maxEdges)
         {
-            var queue = new SortedSet<Label> { new Label(exit.Step, entry, exit.Distance, districts) };
+            var queue = new SortedSet<Label> { new Label(exit.Step, entry, exit.Distance, districts, SplitSide.None) };
+            // Kolun, ilk ayrımına kadar tek parça giden başı; ayrım geçilince veya menzilde kalmayınca null.
+            RoadStep? trunk = exit.Step;
+            var trunkName = exit.RoadName;
             while (queue.Count > 0)
             {
                 var label = queue.Min;
@@ -89,51 +92,71 @@ namespace TurkishSignBuilder.Topology
                 queue.Remove(label);
                 if (!m_Settled.Add(label.Step))
                     continue;
-                var current = Enter(label.Step, label.Previous, label.Distance, label.Districts);
+                var current = Enter(label.Step, label.Previous, label.Distance, label.Districts, label.Side);
                 var distance = label.Distance + label.Step.Edge.Length;
                 if (blocked.Contains(label.Step.EndNode))
                     continue;
                 if (distance > m_Query.MaxDistance)
                 {
-                    StopAt(label.Step, distance);
+                    StopAt(label.Step, distance, label.Side);
                     continue;
                 }
 
                 var node = m_Graph.GetNode(label.Step.EndNode);
-                if (Arrive(node, distance))
+                if (Arrive(node, distance, label.Step, label.Side))
                     continue;
                 if (node.IsBoundary)
                 {
                     IsTruncated = true;
-                    StopAt(label.Step, distance);
+                    StopAt(label.Step, distance, label.Side);
                     continue;
                 }
 
-                foreach (var next in m_Graph.GetNext(label.Step, uTurns: false).Where(s => !m_Settled.Contains(s)))
-                    queue.Add(new Label(next, label.Step, distance, current));
+                var steps = m_Graph.GetNext(label.Step, uTurns: false).ToList();
+                var sides = trunk?.Equals(label.Step) == true ? FollowTrunk(steps, distance) : null;
+                for (var i = 0; i < steps.Count; i++)
+                {
+                    if (!m_Settled.Contains(steps[i]))
+                        queue.Add(new Label(steps[i], label.Step, distance, current, sides?[i] ?? label.Side));
+                }
             }
 
             foreach (var label in queue.Where(l => !m_Settled.Contains(l.Step)))
-                StopAt(label.Step, label.Distance + label.Step.Edge.Length);
+                StopAt(label.Step, label.Distance + label.Step.Edge.Length, label.Side);
+
+            // Ayrıma varıldıysa her devamın tarafını verir; varılmadıysa kolu bir kenar ilerletir.
+            SplitSide[] FollowTrunk(List<RoadStep> next, float distance)
+            {
+                var from = trunk.Value;
+                trunk = null;
+                if (next.Count == 0 || distance - exit.Distance > TopologyAnalyzer.NextSplitRange)
+                    return null;
+                if (next.Count > 1)
+                    return TopologyAnalyzer.GetSplitSides(m_Graph, from, trunkName, next);
+                trunk = next[0];
+                trunkName = string.IsNullOrEmpty(next[0].Edge.RoadName) ? trunkName : next[0].Edge.RoadName;
+                return null;
+            }
         }
 
         /// <summary>Yerel arama bu kenarda durdu; kenar otoyol veya arterse ikinci kademe sonundan devam edebilir.</summary>
         /// <param name="end">Tabeladan kenarın sonuna metre.</param>
-        public void StopAt(RoadStep step, float end)
+        public void StopAt(RoadStep step, float end, SplitSide side = SplitSide.None)
         {
             if (step.IsBackbone)
-                m_Frontier.Add((end, step));
+                m_Frontier.Add((end, step, side));
         }
 
         /// <summary>
         /// İkinci kademe: yerel aramanın durduğu yerlerden yalnızca otoyol ve arterlerle ilerler ve yalnızca şehir dışı
-        /// bağlantıları toplar. Kenar bütçesi yoktur; graf zaten sınırlı okunmuştur.
+        /// bağlantıları toplar. Kenar bütçesi yoktur; graf zaten sınırlı okunmuştur. Kavşakların sokakları burada bilinmediği
+        /// için yeni ayrım aranmaz, yerel aramanın bulduğu taraf taşınır.
         /// </summary>
         public void ExploreBackbone(ICollection<int> blocked)
         {
             var steps = new Dictionary<(int Edge, bool Forward), RoadStep>();
-            var queue = new SortedSet<(float End, int Edge, bool Forward)>();
-            m_Frontier.ForEach(f => Push(f.End, f.Step));
+            var queue = new SortedSet<(float End, int Edge, bool Forward, SplitSide Side)>();
+            m_Frontier.ForEach(f => Push(f.End, f.Step, f.Side));
             var done = new HashSet<RoadStep>();
             var missing = m_Graph.OutsideNodes.Count(n => !m_OutsideNodes.Contains(n.Id));
             while (queue.Count > 0 && missing > 0)
@@ -151,16 +174,16 @@ namespace TurkishSignBuilder.Topology
                     continue;
                 var node = m_Graph.GetNode(step.EndNode);
                 missing -= node.IsOutsideConnection && !m_OutsideNodes.Contains(node.Id) ? 1 : 0;
-                if (Arrive(node, item.End))
+                if (Arrive(node, item.End, step, item.Side))
                     continue;
                 foreach (var next in m_Graph.GetNext(step, uTurns: false).Where(s => s.IsBackbone && !m_Settled.Contains(s) && !done.Contains(s)))
-                    Push(item.End + next.Edge.Length, next);
+                    Push(item.End + next.Edge.Length, next, item.Side);
             }
 
-            void Push(float end, RoadStep step)
+            void Push(float end, RoadStep step, SplitSide side)
             {
                 steps[(step.Edge.Id, step.Forward)] = step;
-                queue.Add((end, step.Edge.Id, step.Forward));
+                queue.Add((end, step.Edge.Id, step.Forward, side));
             }
         }
 
@@ -169,12 +192,12 @@ namespace TurkishSignBuilder.Topology
         {
             Visited++;
             if (step.Structure != RoadEdgeFlags.None)
-                AddStructure(step, 0, remaining);
+                AddStructure(step, 0, remaining, SplitSide.None);
         }
 
         /// <summary>Kenarın başına varıldı.</summary>
         /// <returns>Bundan sonra sürücünün bulunduğu ilçe.</returns>
-        public DistrictPair Enter(RoadStep step, RoadStep previous, float distance, DistrictPair current)
+        public DistrictPair Enter(RoadStep step, RoadStep previous, float distance, DistrictPair current, SplitSide side = SplitSide.None)
         {
             Visited++;
             var edge = step.Edge;
@@ -188,11 +211,11 @@ namespace TurkishSignBuilder.Topology
             else if (!m_KnownRoads.Contains(edge.RoadName))
             {
                 Add(new RoadDestination(DestinationKind.NamedRoad, edge.RoadName, distance, edge.Id, isHighway: step.Has(RoadEdgeFlags.Highway),
-                    isCustomName: edge.IsCustomName, isLanding: isFirstStreet));
+                    isCustomName: edge.IsCustomName, isLanding: isFirstStreet, nextSplit: side));
             }
 
             if (step.Structure != RoadEdgeFlags.None && !IsSameStructure(previous, step))
-                AddStructure(step, distance, edge.Length);
+                AddStructure(step, distance, edge.Length, side);
 
             // Otoyoldan inen sürücü için içinden geçtiği ilçe de yeni bir hedeftir: ilçeye ilk sokağında girilir.
             if (isLanding && previous.Has(RoadEdgeFlags.Highway))
@@ -205,18 +228,20 @@ namespace TurkishSignBuilder.Topology
             if (!shared.IsEmpty)
                 return shared;
             foreach (var name in edge.Districts.Names.Where(n => isLanding || !m_KnownDistricts.Contains(n)))
-                Add(new RoadDestination(DestinationKind.District, name, distance, edge.Id, isLanding: isLanding));
+                Add(new RoadDestination(DestinationKind.District, name, distance, edge.Id, isLanding: isLanding, nextSplit: side));
             return edge.Districts;
         }
 
         /// <summary>Düğüme varıldı.</summary>
+        /// <param name="by">Düğüme gelen kenar; şehir dışına otoyolla mı çıkıldığını belirler.</param>
         /// <returns>Düğüm şehrin dışına çıkıyor; daha ilerisi yok.</returns>
-        public bool Arrive(RoadNode node, float distance)
+        public bool Arrive(RoadNode node, float distance, RoadStep by, SplitSide side = SplitSide.None)
         {
             if (!node.IsOutsideConnection)
                 return false;
             m_OutsideNodes.Add(node.Id);
-            Add(new RoadDestination(DestinationKind.OutsideConnection, string.IsNullOrEmpty(node.OutsideName) ? null : node.OutsideName, distance, node.Id, isCustomName: node.IsCustomName));
+            Add(new RoadDestination(DestinationKind.OutsideConnection, string.IsNullOrEmpty(node.OutsideName) ? null : node.OutsideName, distance, node.Id,
+                isHighway: by.Has(RoadEdgeFlags.Highway), isCustomName: node.IsCustomName, nextSplit: side));
             return true;
         }
 
@@ -229,10 +254,11 @@ namespace TurkishSignBuilder.Topology
         }
 
         /// <summary>Yapının sonuna kadar gider; uzunluk mesafe sınırına takılmaz, yoksa uzun tünel levhada kısa görünür.</summary>
-        private void AddStructure(RoadStep first, float distance, float length)
+        private void AddStructure(RoadStep first, float distance, float length, SplitSide side)
         {
             var visited = new HashSet<RoadStep> { first };
             var named = first.Edge;
+            var isAsset = first.Has(RoadEdgeFlags.BridgeAsset);
             for (var step = first; visited.Count < m_Query.MaxEdges;)
             {
                 var from = step;
@@ -244,20 +270,26 @@ namespace TurkishSignBuilder.Topology
                 if (next.Edge == null || !visited.Add(next))
                     break;
                 length += next.Edge.Length;
+                isAsset |= next.Has(RoadEdgeFlags.BridgeAsset);
                 named = string.IsNullOrEmpty(named.StructureName) ? next.Edge : named;
                 step = next;
             }
 
             var isNamed = !string.IsNullOrEmpty(named.StructureName);
             Add(new RoadDestination(first.Structure == RoadEdgeFlags.Tunnel ? DestinationKind.Tunnel : DestinationKind.Bridge,
-                isNamed ? named.StructureName : null, distance, first.Edge.Id, length, isCustomName: isNamed && named.IsCustomName));
+                isNamed ? named.StructureName : null, distance, first.Edge.Id, length, isCustomName: isNamed && named.IsCustomName, isBridgeAsset: isAsset, nextSplit: side));
         }
 
-        /// <summary>Art arda gelen, ikisinin de adı varsa aynı adı taşıyan tünel veya köprü parçaları tek yapıdır.</summary>
+        /// <summary>
+        /// Art arda gelen, ikisinin de adı varsa aynı adı taşıyan tünel veya köprü parçaları tek yapıdır. Yükseltilmiş yoldan
+        /// oyunun gerçek köprüsüne geçiş ise yeni bir yapıdır; yoksa viyadükteki sürücü köprünün zaten üstünde sayılırdı.
+        /// </summary>
         private static bool IsSameStructure(RoadStep a, RoadStep b)
         {
-            return a.Structure != RoadEdgeFlags.None && a.Structure == b.Structure
-                && (string.IsNullOrEmpty(a.Edge.StructureName) || string.IsNullOrEmpty(b.Edge.StructureName) || a.Edge.StructureName == b.Edge.StructureName);
+            if (a.Structure == RoadEdgeFlags.None || a.Structure != b.Structure)
+                return false;
+            var isNamed = !string.IsNullOrEmpty(a.Edge.StructureName) && !string.IsNullOrEmpty(b.Edge.StructureName);
+            return isNamed ? a.Edge.StructureName == b.Edge.StructureName : a.Has(RoadEdgeFlags.BridgeAsset) == b.Has(RoadEdgeFlags.BridgeAsset);
         }
 
         /// <summary>Sıra tümüyle içerikten gelir: eşit mesafelerde sonuç, kenarların eklenme sırasına bağlı kalmaz.</summary>
@@ -267,8 +299,12 @@ namespace TurkishSignBuilder.Topology
             public readonly float Distance;
             public readonly DistrictPair Districts;
 
-            public Label(RoadStep step, RoadStep previous, float distance, DistrictPair districts)
+            /// <summary>Kolun ilk ayrımında seçilen taraf.</summary>
+            public readonly SplitSide Side;
+
+            public Label(RoadStep step, RoadStep previous, float distance, DistrictPair districts, SplitSide side)
             {
+                Side = side;
                 Step = step;
                 Previous = previous;
                 Distance = distance;

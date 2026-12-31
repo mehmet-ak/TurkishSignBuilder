@@ -47,6 +47,7 @@ namespace TurkishSignBuilder.Systems
         /// <summary>Önizlemesi oluşturulamayan config; her karede yeniden denenip log doldurmasın.</summary>
         private SignConfig m_FailedConfig;
 
+        internal IReadOnlyList<PlacedSign> Placed => m_Placed;
         public int PlacedCount => m_Placed.Count;
         public bool CanUndo => m_UndoStack.Count > 0;
 
@@ -138,16 +139,18 @@ namespace TurkishSignBuilder.Systems
         }
 
         /// <summary>Önizlemeyi bulunduğu yerde kalıcı tabelaya çevirir; önizleme aynı modeli paylaşarak sürer.</summary>
-        internal void PlaceGhost(SignConfig config)
+        /// <returns>Çizilemeyen tasarımın önizlemesi yoktur; tabela konmaz.</returns>
+        internal bool PlaceGhost(SignConfig config)
         {
             if (m_GhostModel == null)
-                return;
+                return false;
 
             m_GhostModel.Acquire();
             var sign = new PlacedSign { Config = config, Placement = m_GhostPlacement, Model = m_GhostModel };
             m_Placed.Add(sign);
             m_UndoStack.Add(sign);
             Mod.log.Info($"{Mod.LogPrefix} Sign #{m_Placed.Count} placed: {sign.Placement}");
+            return true;
         }
 
         /// <summary>Seçili tabelayı önizlemenin yerine taşır.</summary>
@@ -263,6 +266,7 @@ namespace TurkishSignBuilder.Systems
 
             try
             {
+                sign.Placement = sign.Placement.FitFace(sign.Config, appearance.Face);
                 sign.Model = AcquireModel(appearance, sign.Placement.Structure);
             }
             catch (Exception exception)

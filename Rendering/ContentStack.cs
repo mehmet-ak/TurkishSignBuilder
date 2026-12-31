@@ -139,13 +139,16 @@ namespace TurkishSignBuilder.Rendering
                 BoxStyle = source.BoxTheme.HasValue ? KgmStandard.GetTheme(source.BoxTheme.Value) : null;
                 m_BadgeSpacing = m_Centered ? 0.75 : IsBox || m_BadgesFirst ? 0.72 : 1.1;
 
-                // Harf kalınlığı kutuda da levhanınkidir; aynı levhada iki ayrı yazı karakteri görünmez.
-                var spacing = narrowWhiteBox && source.BoxTheme == RoadTheme.UrbanWhite ? BoxStyle : style;
-                var tracking = m_BadgesFirst ? KgmStandard.RoadsideTracking : spacing.OverheadTracking;
+                // Otoyol ve devlet yolu kutusu her zeminde kendi harfleriyle yazılır; öteki kutular levhanın harflerini kullanır.
+                // Devlet yolu kutusu dar aralıklı beyaz levhada onun aralığına iner; yoksa levhayı genişletip harfleri küçültürdü.
+                var lettering = BoxStyle != null && BoxStyle.OwnsLettering ? BoxStyle : style;
+                var spacing = narrowWhiteBox && source.BoxTheme == RoadTheme.UrbanWhite ? BoxStyle.OverheadTracking
+                    : source.BoxTheme == RoadTheme.StateRoadBlue ? Math.Min(lettering.OverheadTracking, style.OverheadTracking) : lettering.OverheadTracking;
+                var tracking = m_BadgesFirst ? KgmStandard.RoadsideTracking : spacing;
                 var columns = m_Centered
                     ? SplitColumns(source.Destinations)
                     : new List<List<string>> { source.Destinations.Select(d => d.Replace(ColumnSeparator, ' ')).ToList() };
-                m_Columns = columns.Select(c => c.Select(text => Line(text, style, tracking)).ToList()).ToList();
+                m_Columns = columns.Select(c => c.Select(text => Line(text, lettering, tracking)).ToList()).ToList();
                 m_Badges = withBadges
                     ? RoadBadge.Parse(source.RoadCode, m_BadgesFirst ? KgmStandard.RoadsideBadgeText : KgmStandard.BadgeText)
                     : new List<RoadBadge>();

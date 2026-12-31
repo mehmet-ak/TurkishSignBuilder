@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Game.Rendering;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
@@ -11,10 +13,18 @@ namespace TurkishSignBuilder.Geometry.Unity
     /// yalnızca _BaseColor, _BaseColorMap, _Metallic ve _Smoothness kullanılır.
     /// Emisyon haritasının varyantı da yoktur. Levhalar bunun yerine _AlbedoAffectEmissive ile kendi dokularından parlar;
     /// bu terim her varyantta hesaplandığı için ek doku, çizim veya anahtar sözcük gerektirmez.
+    /// Çıkartmaları (şerit çizgileri, zemin yüzeyleri) kapatan varyant da yoktur: shader o pikseldeki çıkartmayı hep okur.
+    /// Levha bu yüzden çıkartmalardan önceki derinlik geçişine girmeli ve hiçbirinin hedeflemediği katmanda olmalıdır.
     /// </summary>
     internal sealed class SignMaterials
     {
         private const string LitShader = "HDRP/Lit";
+
+        /// <summary>
+        /// HDRenderQueue.Priority.OpaqueDecal. Shader'ın kendi kuyruğu 2000'dir ve oyun çıkartmaları yansıtmadan önce yalnızca
+        /// 2225-2500 arasının derinliğini çizer; 2000'de kalan levhanın üstünde arkasındaki yolun çizgileri görünür.
+        /// </summary>
+        private const int OpaqueDecalQueue = 2225;
 
         /// <summary>Oyunun kendi yüzey shader'ı; aynı özellik adlarını kullanır.</summary>
         private const string FallbackShader = "BH/SG_DefaultShader";
@@ -23,6 +33,10 @@ namespace TurkishSignBuilder.Geometry.Unity
         private static readonly int s_BaseColorMap = Shader.PropertyToID("_BaseColorMap");
         private static readonly int s_Metallic = Shader.PropertyToID("_Metallic");
         private static readonly int s_Smoothness = Shader.PropertyToID("_Smoothness");
+
+        /// <summary>Oyunun shader'a eklediği tam sayı; bitleri float olarak verilir (ManagedBatchSystem de böyle yazar).</summary>
+        private static readonly int s_DecalLayerMask = Shader.PropertyToID("colossal_DecalLayerMask");
+        private static readonly float s_NoDecals = math.asfloat((int)DecalLayers.Other);
         private static readonly int s_EmissiveColor = Shader.PropertyToID("_EmissiveColor");
         private static readonly int s_AlbedoAffectEmissive = Shader.PropertyToID("_AlbedoAffectEmissive");
         private static readonly int s_EmissiveExposureWeight = Shader.PropertyToID("_EmissiveExposureWeight");
@@ -40,6 +54,7 @@ namespace TurkishSignBuilder.Geometry.Unity
         private static readonly Color s_SelectionColor = new Color(1, 0.45f, 0.05f);
 
         // Tonlar yalnızca o çizim için geçerlidir; malzemeler tüm tabelalarda ortak kalır.
+        private readonly MaterialPropertyBlock m_NoTint = CreateBlock();
         private readonly MaterialPropertyBlock m_GhostTint = CreateTint(new Color(0.62f, 0.85f, 1));
         private readonly MaterialPropertyBlock m_HoverTint = CreateTint(s_HoverColor);
         private readonly MaterialPropertyBlock m_SelectionTint = CreateTint(s_SelectionColor);
@@ -78,7 +93,10 @@ namespace TurkishSignBuilder.Geometry.Unity
             return material;
         }
 
-        /// <summary>Taşıyıcının rengi; normal tabelada null.</summary>
+        /// <summary>Rengi değiştirmeyen çizim özellikleri; her çizim bir blok kullanır, yoksa çıkartma katmanı belirsiz kalır.</summary>
+        public MaterialPropertyBlock NoTint => m_NoTint;
+
+        /// <summary>Taşıyıcının rengi.</summary>
         public MaterialPropertyBlock GetTint(SignLook look)
         {
             switch (look)
@@ -86,7 +104,7 @@ namespace TurkishSignBuilder.Geometry.Unity
                 case SignLook.Ghost: return m_GhostTint;
                 case SignLook.Hovered: return m_HoverTint;
                 case SignLook.Selected: return m_SelectionTint;
-                default: return null;
+                default: return m_NoTint;
             }
         }
 
@@ -98,9 +116,19 @@ namespace TurkishSignBuilder.Geometry.Unity
 
         private static MaterialPropertyBlock CreateTint(Color color)
         {
-            var tint = new MaterialPropertyBlock();
+            var tint = CreateBlock();
             tint.SetColor(s_BaseColor, color);
             return tint;
+        }
+
+        /// <summary>
+        /// Özellik shader'ın listesinde bulunmadığından malzemede kaybolabilir; blok, adını shader'ın kendi tablosunda arar.
+        /// </summary>
+        private static MaterialPropertyBlock CreateBlock()
+        {
+            var block = new MaterialPropertyBlock();
+            block.SetFloat(s_DecalLayerMask, s_NoDecals);
+            return block;
         }
 
         public Material CreateFace(Texture2D texture)
@@ -145,8 +173,13 @@ namespace TurkishSignBuilder.Geometry.Unity
             material.SetColor(s_BaseColor, color);
             material.SetFloat(s_Metallic, metallic);
             material.SetFloat(s_Smoothness, smoothness);
+            material.SetFloat(s_DecalLayerMask, s_NoDecals);
             if (m_Shader.name == LitShader)
-                HDMaterial.ValidateMaterial(material); // Anahtar sözcükleri ve stencil değerlerini özelliklerden kurar.
+            {
+                HDMaterial.ValidateMaterial(material); // Anahtar sözcükleri ve stencil değerlerini özelliklerden kurar; kuyruğa dokunmaz.
+                material.renderQueue = OpaqueDecalQueue;
+            }
+
             return material;
         }
 

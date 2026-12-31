@@ -102,11 +102,12 @@ namespace TurkishSignBuilder.Tools
             var id = (string)settingsType.GetProperty("id").GetValue(settings);
             var section = $"Options.SECTION[{id}]";
             var glow = settingsType.GetProperty("NightGlow");
-            var ids = GetPageTextIds(settings, id, preference.PropertyType, glow.PropertyType);
+            var color = settingsType.GetProperty("AutoSignColor");
+            var ids = GetPageTextIds(settings, id, preference.PropertyType, glow.PropertyType, color.PropertyType);
             bool Shows(string language) => Language() == language && ids.All(i => manager.activeDictionary.TryGetValue(i, out var text) && text.Length > 0)
                 && manager.activeDictionary.TryGetValue(section, out var title) && title == (language == "Turkish" ? "Türk Tabela Oluşturucu" : "Turkish Sign Builder");
 
-            Check($"every text of the options page exists ({ids.Count} ids)", ids.Count >= 14 && Shows("English"));
+            Check($"every text of the options page exists ({ids.Count} ids)", ids.Count >= 18 && Shows("English"));
             Check("texts are added once per change", events == 1);
             Prefer("Turkish");
             settings.Apply();
@@ -137,6 +138,8 @@ namespace TurkishSignBuilder.Tools
 
             CheckSettingsFile(settingsType, modObject, settings, preference);
             CheckSettingsFile(settingsType, modObject, settings, glow);
+            CheckSettingsFile(settingsType, modObject, settings, color);
+            CheckColor(mod, settingsType, modObject, color);
             CheckNightGlow(mod, settingsType, modObject, settings, glow);
             localization.Dispose();
             manager.SetActiveLocale("tr-TR");
@@ -157,6 +160,32 @@ namespace TurkishSignBuilder.Tools
                 Check($"stored preference {name} is read back", preference.GetValue(loaded).ToString() == name && json.Contains($"\"{name}\"")
                     && !json.Contains("Usage") && !json.Contains("SaveSafety"));
             }
+        }
+
+        /// <summary>Otoyol rengi: varsayılan mavi, eski dosyada da. Tanınmayan adı oyunun okuyucusu ilk değere düşürür; bunu Unity günlüğüne yazdığı için burada denenemez.</summary>
+        private static void CheckColor(Assembly mod, Type settingsType, object modObject, PropertyInfo color)
+        {
+            var loaded = Activator.CreateInstance(settingsType, modObject);
+            Check("motorway signs are blue by default", color.GetValue(loaded).ToString() == "Blue");
+            JSON.WriteInto(JSON.Load("{\"Language\":\"Turkish\",\"NightGlow\":\"High\"}"), ref loaded);
+            Check("and stay blue with a v1.2.0 settings file", color.GetValue(loaded).ToString() == "Blue");
+            color.SetValue(loaded, Enum.Parse(color.PropertyType, "Green"));
+            ((Setting)loaded).SetDefaults();
+            Check("reset returns to blue", color.GetValue(loaded).ToString() == "Blue");
+
+            foreach (var name in new[] { "Green", "Blue" })
+            {
+                color.SetValue(loaded, Enum.Parse(color.PropertyType, name));
+                var json = JSON.Dump(loaded);
+                var restarted = Activator.CreateInstance(settingsType, modObject);
+                JSON.WriteInto(JSON.Load(json), ref restarted);
+                Check($"motorway colour {name} is written to the settings file and read back", json.Contains($"\"{color.Name}\"") && json.Contains($"\"{name}\"") && color.GetValue(restarted).ToString() == name);
+            }
+
+            var colors = mod.GetType("TurkishSignBuilder.Systems.MotorwayColors", true);
+            string Call(string method, string value) => colors.GetMethod(method).Invoke(null, new[] { Enum.Parse(color.PropertyType, value) }).ToString();
+            Check("each colour is a road theme and the button switches between them", Call("ToTheme", "Blue") == "StateRoadBlue" && Call("ToTheme", "Green") == "HighwayGreen"
+                && Call("GetOther", "Blue") == "Green" && Call("GetOther", "Green") == "Blue");
         }
 
         /// <summary>v1.0.0'dan kalan ayar dosyasında gece parlaklığı yoktur.</summary>

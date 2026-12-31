@@ -13,7 +13,7 @@ namespace TurkishSignBuilder.Tools
     /// --render verilirse her senaryo önden ve arkadan PNG olarak da çizilir. Taşıyıcı adı yalnızca çizimi daraltır;
     /// her taşıyıcı ayrı süreçte aynı anda çizdirilebilir.
     /// </summary>
-    internal static class Program
+    internal static partial class Program
     {
         private const float Tolerance = 0.011f; // Yerleşim ölçüleri santimetreye yuvarlanır.
 
@@ -27,10 +27,12 @@ namespace TurkishSignBuilder.Tools
                 Console.WriteLine("Runtime: " + (Type.GetType("Mono.Runtime") != null ? "Mono" : ".NET Framework"));
                 var output = args.Length > 1 && args[0] == "--render" ? args[1] : null;
                 CheckPlacement();
+                CheckWideRoads();
                 CheckPicking();
                 CheckGround();
                 CheckFineTuning();
                 CheckElevated();
+                CheckStreets();
                 CheckRoadMarker();
                 var carrier = output != null && args.Length > 2 ? args[2] + "_" : string.Empty;
                 foreach (var scenario in CreateScenarios())
@@ -109,6 +111,13 @@ namespace TurkishSignBuilder.Tools
             Panel(2, RoadTheme.StateRoadBlue, ArrowType.DownLane, "D.100", "Kadıköy | Kartal"),
             Panel(1, RoadTheme.HighwayGreen, ArrowType.ExitRight, "O-4", "Ankara", "K8"));
 
+        /// <summary>Oyunda bozuk görünen hayaletin tasarımı: beyaz levhada mavi kutu.</summary>
+        private static readonly SignConfig s_UrbanBox = Portal(new SignPanelConfig
+        {
+            LaneSpan = 1, Theme = RoadTheme.UrbanWhite, ArrowType = ArrowType.RightTurn,
+            Blocks = { new SignContentBlock { BoxTheme = RoadTheme.StateRoadBlue, Destinations = { "Jamesport", "Barnegat Light", "Woburn" } } },
+        });
+
         private static readonly SignConfig s_Single = Portal(Panel(2, RoadTheme.HighwayGreen, ArrowType.DownLane, "O-4 E80", "Ankara"));
 
         private static readonly SignConfig s_Exit = new SignConfig
@@ -146,13 +155,13 @@ namespace TurkishSignBuilder.Tools
         {
             var configs = new Dictionary<string, SignConfig>
             {
-                ["FourPanels"] = s_FourPanels, ["TwoPanels"] = s_TwoPanels, ["Single"] = s_Single,
-                ["Exit"] = s_Exit, ["RoadsideExit"] = s_RoadsideExit, ["Distance"] = Distance,
+                ["UrbanBox"] = s_UrbanBox, ["FourPanels"] = s_FourPanels, ["TwoPanels"] = s_TwoPanels, ["Single"] = s_Single,
+                ["Lanes41"] = s_WidePortals["4+1"], ["Lanes6"] = s_WidePortals["6"], ["Exit"] = s_Exit, ["RoadsideExit"] = s_RoadsideExit, ["Distance"] = Distance,
                 ["Settlement"] = s_Settlement, ["SettlementEnd"] = s_SettlementEnd, ["Tunnel"] = s_Tunnel, ["Bridge"] = s_Bridge, ["Viaduct"] = s_Viaduct,
             };
             var roads = new Dictionary<string, RoadProfile>
             {
-                ["OneWay4"] = OneWay(4), ["Divided3"] = Divided(3, 4), ["Undivided1"] = Divided(1, 0), ["Wide6"] = OneWay(6),
+                ["OneWay4"] = OneWay(4), ["Divided3"] = Divided(3, 4), ["Undivided1"] = Divided(1, 0), ["OneWay5"] = OneWay(5), ["Wide6"] = OneWay(6),
                 ["Deck14"] = s_Deck14, ["DeckHighway"] = s_DeckHighway,
             };
 
@@ -164,7 +173,7 @@ namespace TurkishSignBuilder.Tools
                     foreach (var road in roads)
                     {
                         var structure = SignStructure.ForRoad(carrier, face, road.Value, false);
-                        if (road.Value.Surface.IsElevated && structure.Posts.Count > 0)
+                        if (road.Value.Surface.IsConfined && structure.Posts.Count > 0)
                             structure = structure.WithCompactFooting(-road.Value.Surface.Right, true);
                         yield return new Scenario { Name = $"{carrier}_{config.Key}_{road.Key}", Config = config.Value, Face = face, Structure = structure };
                     }
@@ -316,7 +325,9 @@ namespace TurkishSignBuilder.Tools
                 // Kirişin tamamı da gabarinin üstünde olmalı: ayaklardan uzaktaki en alçak nokta.
                 var beam = positions.Where(p => structure.Posts.All(x => Math.Abs(p.X - x) > 1)).Min(p => p.Y);
                 Check(name, $"nothing hangs below the clearance ({beam:0.00})", beam >= 5.5f - Tolerance);
-                Check(name, $"height {maxY:0.0} m is plausible", maxY > 6.3f && maxY < 13);
+                // Tek şeritli yolun üstüne asılan 5-6 şeritlik levha, karşı yöne taşmamak için oranıyla birlikte küçülür.
+                var minTop = scenario.Config.LaneCount > 4 && name.EndsWith("Undivided1") ? 5.9f : 6.3f;
+                Check(name, $"height {maxY:0.0} m is plausible", maxY > minTop && maxY < 13);
             }
 
             switch (structure.Carrier)
@@ -542,6 +553,47 @@ namespace TurkishSignBuilder.Tools
         }
 
         /// <summary>Köprü ve viyadükteki yerleşim, kaide modları ve mesh anahtarı.</summary>
+        /// <summary>
+        /// Parselli cadde: parseller tam yol kenarında başladığı için hiçbir ayak veya kaide dışarı çıkmaz, elle yerleştirilende de.
+        /// Kaldırımlar dardan genişe; zemindeki cadde, tabliyeyle aynı yerleşimi kullanır.
+        /// </summary>
+        private static void CheckStreets()
+        {
+            Console.WriteLine("Streets with building lots:");
+            RoadProfile Street(int lanes, float width, bool confined) => new RoadProfile(-width / 2, width / 2,
+                Enumerable.Range(0, lanes).SelectMany(i => new[] { new RoadLane(1.5f + 3 * i, 3, true), new RoadLane(-1.5f - 3 * i, 3, false) }), new RoadSurface(confined, 0, 0, -0.2f), new RoadSides(false, false, true));
+            var configs = new[] { s_Single, s_TwoPanels, s_UrbanBox, s_Settlement, s_Tunnel, Distance };
+            foreach (var (lanes, width) in new[] { (1, 16f), (2, 24f), (3, 24f), (4, 32f) })
+            {
+                var road = Street(lanes, width, true);
+                foreach (CarrierType carrier in Enum.GetValues(typeof(CarrierType)))
+                {
+                    var worst = 0f;
+                    var passed = true;
+                    foreach (var source in configs)
+                    {
+                        var config = source.Clone();
+                        config.Carrier = carrier;
+                        var face = SignLayout.BuildFace(config);
+                        foreach (var left in new[] { false, true })
+                        {
+                            // Yolun kotu 50 m, arazi de öyle: zemindeki sıradan cadde.
+                            var placement = SignPlacement.Create(SignSite.OnRoad(road, left, false, new Vec3(0, 50, 0), 0), config, face, _ => 50);
+                            var footing = SignStructure.GetFooting(carrier, true).Width;
+                            worst = placement.Structure.Posts.Select(p => Math.Abs(p) + footing).Concat(new[] { worst }).Max();
+                            passed &= placement.Position.Y == 50 && (placement.Structure.Posts.Count == 0 || placement.Structure.IsCompact);
+                        }
+                    }
+
+                    Report($"{carrier} on a {width:0} m street with {lanes}+{lanes} lanes: footings reach {worst:0.0} m of {width / 2:0.0} m", passed && worst <= width / 2);
+                }
+            }
+
+            // Bu sürümden önce konmuş tabela: kaydındaki kesit "sınırlı" değildir, düzenlenince de yolun dışında kalır.
+            var old = SignPlacement.Create(SignSite.OnRoad(Street(2, 24, false), false, false, new Vec3(0, 50, 0), 0), s_Settlement, SignLayout.BuildFace(s_Settlement), _ => 50);
+            Report("a sign saved outside the road stays there when it is edited", old.Structure.Posts.All(p => p > 12) && !old.Structure.IsCompact);
+        }
+
         private static void CheckElevated()
         {
             Console.WriteLine("Elevated roads:");
@@ -631,10 +683,10 @@ namespace TurkishSignBuilder.Tools
             // Oyunun bayrağı olmadan da: kesitin tamamının altında 1 m'den fazla boşluk.
             var unmarked = new RoadProfile(-7, 7, s_Deck14.Lanes);
             SignPlacement Over(float terrain) => Place(Distance, CarrierType.FullGantry, SignSite.OnRoad(unmarked, false, false, origin, 0), FootingMode.Auto, 0, terrain);
-            Report("a road more than 1 m above the terrain counts as elevated and is remembered", Over(48.9f).Site.IsElevated && Over(48.9f).Structure.IsCompact && Near(Over(48.9f).Structure.Posts[1], 6.25f));
-            Report("a road up to 1 m above it does not", !Over(49.1f).Site.IsElevated && !Over(49.1f).Structure.IsCompact && Near(Over(49.1f).Structure.Posts[1], 7.9f));
+            Report("a road more than 1 m above the terrain counts as elevated and is remembered", Over(48.9f).Site.IsConfined && Over(48.9f).Structure.IsCompact && Near(Over(48.9f).Structure.Posts[1], 6.25f));
+            Report("a road up to 1 m above it does not", !Over(49.1f).Site.IsConfined && !Over(49.1f).Structure.IsCompact && Near(Over(49.1f).Structure.Posts[1], 7.9f));
             var slope = SignPlacement.Create(SignSite.OnRoad(unmarked, false, false, origin, 0), Distance, SignLayout.BuildFace(Distance), p => p.X > 103 ? 40 : 50);
-            Report("a slope beside a ground road does not", !slope.Site.IsElevated && slope.Structure.FoundationDepth > 9);
+            Report("a slope beside a ground road does not", !slope.Site.IsConfined && slope.Structure.FoundationDepth > 9);
 
             // Zemin: Oto önceki davranıştır, Kısa sütun oluşturmaz.
             var flat = SignSite.OnRoad(OneWay(2), false, false, origin, 0);
@@ -679,7 +731,7 @@ namespace TurkishSignBuilder.Tools
             var exit = SignLayout.BuildFace(s_Exit);
             var distance = SignLayout.BuildFace(Distance);
 
-            foreach (var lanes in new[] { 1, 2, 3, 4, 6 })
+            foreach (var lanes in new[] { 1, 2, 3, 4, 5, 6 })
             {
                 var structure = SignStructure.ForRoad(CarrierType.FullGantry, SignLayout.BuildFace(Distance), OneWay(lanes), false);
                 Report($"one-way {lanes} lanes: span {structure.Posts[1] - structure.Posts[0]:0.0} m", Near(structure.Posts[1] - structure.Posts[0], lanes * 3.5f + 3 + 1.8f));
@@ -798,7 +850,7 @@ namespace TurkishSignBuilder.Tools
                 ModelRenderer.Sample(pixels, 2, 2, 0.1f, 0.9f).R == 10 && ModelRenderer.Sample(pixels, 2, 2, 0.9f, 0.9f).R == 20
                 && ModelRenderer.Sample(pixels, 2, 2, 0.1f, 0.1f).R == 30 && ModelRenderer.Sample(pixels, 2, 2, 0.9f, 0.1f).R == 40);
 
-            foreach (var config in new[] { s_FourPanels, s_TwoPanels, s_Single, s_Exit, s_RoadsideExit, Distance, s_Settlement, s_SettlementEnd, s_Tunnel, s_Bridge, s_Viaduct })
+            foreach (var config in new[] { s_FourPanels, s_TwoPanels, s_Single, s_WidePortals["4+1"], s_WidePortals["6"], s_Exit, s_RoadsideExit, Distance, s_Settlement, s_SettlementEnd, s_Tunnel, s_Bridge, s_Viaduct })
             {
                 var plates = SignRenderer.RenderPlates(config);
                 Report($"{config.Template}: {plates.Count} opaque plates, long side {string.Join("/", plates.Select(p => Math.Max(p.Width, p.Height)))} px",
@@ -808,7 +860,7 @@ namespace TurkishSignBuilder.Tools
 
         private static void Render(Scenario scenario, SignModelData model, string output)
         {
-            if (!scenario.Name.EndsWith("OneWay4") && !scenario.Name.EndsWith("Divided3") && !scenario.Name.EndsWith("Deck14"))
+            if (!scenario.Name.EndsWith("OneWay4") && !scenario.Name.EndsWith("Lanes41_OneWay5") && !scenario.Name.EndsWith("Lanes6_Wide6") && !scenario.Name.EndsWith("Divided3") && !scenario.Name.EndsWith("Deck14"))
                 return;
 
             Directory.CreateDirectory(output);

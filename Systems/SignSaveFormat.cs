@@ -241,7 +241,7 @@ namespace TurkishSignBuilder.Systems
             var surface = sign.Placement.Site.Road?.Surface ?? RoadSurface.Unknown;
             writer.Write((byte)sign.Config.FootingMode);
             writer.Write(sign.Placement.Structure.IsCompact);
-            writer.Write(surface.IsElevated);
+            writer.Write(surface.IsConfined);
             writer.Write(surface.Left);
             writer.Write(surface.Right);
             writer.Write(surface.Lanes);

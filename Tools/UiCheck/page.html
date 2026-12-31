@@ -1,0 +1,197 @@
+<!doctype html>
+<meta charset="utf8" />
+<!-- run.js bu sayfayı oyunun game.css'i, modun derlenmiş arayüzü ve React ile yan yana koyar. -->
+<link rel="stylesheet" href="game.css" />
+<link rel="stylesheet" href="mod.css" />
+<style>
+    html { font-size: 1px !important; --normalTextColor: #f0fbff; --accentColorNormal: #4bc3f1; }
+    * { box-sizing: border-box; }
+    html, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden !important; background: #5b6b75; font-family: "Overpass", "Noto Sans", sans-serif; }
+    button { border: 0; font-family: inherit; }
+    textarea, input { font-family: inherit; resize: none; }
+    .pn { background: #1c2730; }
+    .hd { display: flex; align-items: center; height: 40px; color: #fff; padding: 0 12px; background: #24323c; }
+    .x { width: 24px; height: 24px; margin-left: 8px; background: #888; }
+    .sc { overflow-y: auto; }
+</style>
+<div id="root"></div>
+<script src="react.js"></script>
+<script src="react-dom.js"></script>
+<script type="module">
+    // Oyunun arayüz kitaplığının, modun kullandığı kadarı. Tooltip ve panel başlığı oyundaki gibi odaklanabilen tek düğme
+    // taşır; ikincisi oyunda "Cannot register second focus key" hatasıdır.
+    const query = new URLSearchParams(location.search);
+    const language = query.get("lang"), only = query.get("only");
+    const h = React.createElement, State = React.createContext({}), Focus = React.createContext(null), OFF = Symbol("off");
+    let keys = 0, focusErrors = 0;
+    const calls = [];
+
+    const SingleFocus = ({ children }) => {
+        const parent = React.useContext(Focus);
+        const scope = React.useMemo(() => {
+            let current = null;
+            return {
+                add(key) { if (current === null) { current = key; parent && parent.add(key); } else focusErrors++; },
+                remove(key) { if (current === key) { current = null; parent && parent.remove(key); } },
+            };
+        }, []);
+        return h(Focus.Provider, { value: scope }, children);
+    };
+    const Button = React.forwardRef(({ onSelect, variant, selected, src, focusKey, ...props }, ref) => {
+        const scope = React.useContext(Focus);
+        React.useEffect(() => {
+            if (!scope || focusKey === OFF) return;
+            const key = ++keys;
+            scope.add(key);
+            return () => scope.remove(key);
+        }, []);
+        return h("button", { ...props, ref, onClick: onSelect });
+    });
+    // Oyundaki DraggablePanel gibi: konum, ekrandan panelin boyu düşülerek bulunur.
+    const Panel = ({ header, children, className, initialPosition: at, onClose }) => {
+        const ref = React.useRef(null), [size, setSize] = React.useState(null);
+        React.useLayoutEffect(() => {
+            const { width, height } = ref.current.getBoundingClientRect();
+            if (!size || size.width !== width || size.height !== height) setSize({ width, height });
+        });
+        return h("div", { ref, className: "pn " + className, style: size ? { left: at.x * (1920 - size.width), top: at.y * (1080 - size.height) } : {} },
+            h("div", { className: "hd" }, h(SingleFocus, null, header), h("div", { className: "x", onClick: onClose })),
+            h(Focus.Provider, { value: null }, children));
+    };
+    window["cs2/input"] = { FOCUS_DISABLED: OFF };
+    window["cs2/api"] = {
+        bindValue: (group, name, fallback) => ({ name, fallback }),
+        trigger: (group, ...args) => calls.push(args.join(":")),
+        useValue: (binding) => { const state = React.useContext(State); return binding.name in state ? state[binding.name] : binding.fallback; },
+    };
+    window["cs2/ui"] = {
+        Button, Panel, Portal: (p) => p.children, Tooltip: (p) => h(SingleFocus, null, p.children),
+        Scrollable: ({ children, className }) => h("div", { className: "sc " + className }, children),
+    };
+    window["cs2/modding"] = { getModule: () => ({ multiline, ...props }) => h(multiline ? "textarea" : "input", props) };
+
+    const mod = await import("./mod.js");
+    let Main;
+    mod.default({ append: (slot, component) => { if (slot === "Game") Main = component; } });
+
+    const block = (boxTheme, roadCode, destinations) => ({ boxTheme, roadCode, destinations });
+    const panel = (laneSpan, arrowType, blocks, exitDistance = "", junctionNo = "") => ({ laneSpan, theme: "HighwayGreen", arrowType, blocks, exitDistance, junctionNo, junctionColor: "Orange" });
+    const config = {
+        carrier: "FullGantry", theme: "StateRoadBlue", template: "LaneOverhead", laneCount: 4, roadCode: "D.100", destinations: ["Ankara 190", "İstanbul 262"], exitDistance: "500 m", exitNumber: "K4",
+        subBoxTheme: "UrbanWhite", subPanelRoadCode: "D.575", subPanelDestinations: ["Bursa"], placeName: "Ankara", population: "5864049", elevation: "938", isSettlementEnd: false,
+        structureFigure: "Tunnel", structureName: "Hereke Tüneli", structureLength: "1250", heightOffset: -125, lateralOffset: 1250, angleOffset: -45, footingMode: "Auto",
+        panels: [panel(2, "DownLane", [block("None", "O-4 E80", ["Ankara", "Bolu"])]), panel(1, "ExitRight", [block("None", "", ["İzmit"]), block("StateRoadBlue", "D.100", ["Gebze"])], "500 m", "K12")],
+    };
+    const image = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="830" height="300"><rect width="830" height="300" rx="20" fill="#006a50" stroke="white" stroke-width="8"/></svg>');
+    const target = (kind, name, distance, length = 0, isShortest = true, isCustomName = false) => ({ kind, name, isCustomName, distance, length, isShortest });
+    const long = "Mustafa Kemal Atatürk Kültür Merkezi Bulvarı";
+    const many = [target("OutsideConnection", "Aldbourne Ridge", 2350), target("OutsideConnection", "Ankara", 1500, 0, false), target("District", long, 840), target("NamedRoad", long, 300, 0, true, true), target("Bridge", long, 1700, 1240, true, true)];
+    const report = {
+        roadName: long, isCustomName: true, isHighway: false, isDivided: true, lanes: 3, opposingLanes: 3, speedLimit: 120, district: long, oppositeDistrict: "Bahçelievler", decision: "Roundabout", decisionDistance: 12,
+        isNearJunction: true, isInsideRoundabout: true, isClosedLoop: false, isWrongWay: false, ahead: [target("District", long, 5), target("Tunnel", long, 6, 1250)],
+        exits: ["Right", "SlightRight", "Straight", "SlightLeft", "Left", "UTurn"].map((direction, i) => ({
+            direction, role: ["Ordinary", "Ramp", "Mainline", "Fork", "Ordinary", "Ordinary"][i], roadName: i % 2 ? long : "Barlow Street", isCustomName: i % 2 === 1, distance: 12 + i * 40, isTruncated: false, destinations: many,
+        })),
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    /** Taşan, kesilen, üst üste binen öğeler ve odak hataları. */
+    const measure = (name) => {
+        const panels = [...document.querySelectorAll(".pn")], boxes = panels.map((p) => p.getBoundingClientRect()), problems = new Set();
+        panels.forEach((p, i) => {
+            const box = boxes[i];
+            // Ana panelin en yüksek hali (Çıkış şablonu) 851 px'te biter; hiçbir mod onu daha aşağı uzatmaz.
+            if (box.bottom > (box.left < 400 ? 852 : 1080) || box.top < 0) problems.add("too tall");
+            for (const e of p.querySelectorAll("button")) if (e.scrollWidth > e.clientWidth + 1 && !e.querySelector("[class*=preset-text]")) problems.add("cut button: " + e.textContent);
+            for (const e of p.querySelectorAll("div,button,input,textarea")) {
+                const r = e.getBoundingClientRect();
+                if (r.width && (r.right > box.right + 0.5 || r.left < box.left - 0.5)) problems.add("outside: " + (e.textContent || e.tagName).slice(0, 40));
+            }
+            for (const e of p.querySelectorAll("[class*=road-row],[class*=road-facts],[class*=auto-sign-summary],[class*=placement-status]")) if (e.scrollWidth > e.clientWidth + 1) problems.add("cut text: " + e.textContent.slice(0, 60));
+            for (const row of p.querySelectorAll("[class*=road-row],[class*=selection-bar],[class*=options],[class*=placement-status]")) {
+                const items = [...row.children].map((c) => c.getBoundingClientRect());
+                for (let k = 1; k < items.length; k++) if (items[k].left < items[k - 1].right - 0.5 && items[k].top < items[k - 1].bottom - 0.5) problems.add("overlap: " + row.textContent.slice(0, 60));
+            }
+            for (const row of p.querySelectorAll("[class*=hint_]")) if (row.closest("[class*=placement-status]") && row.getBoundingClientRect().height > 18) problems.add("two-line hint: " + row.textContent);
+        });
+        if (boxes.length > 1 && boxes[0].left < boxes[1].right && boxes[1].left < boxes[0].right) problems.add("the two windows overlap");
+        if (focusErrors) problems.add(`${focusErrors} second focus keys`);
+        focusErrors = 0;
+        const bottom = Math.round(Math.max(...boxes.map((b) => b.bottom)));
+        console.log(`${problems.size ? "FAIL" : "ok"} ${name} bottom=${bottom}${problems.size ? " " + [...problems].join("; ") : ""}`);
+    };
+    const show = async (name, values) => {
+        if (only && only !== name) return;
+        const state = { panelVisible: true, language, activePanel: 1, placedCount: 45, canUndo: true, userPresets: ["İzmit Otoyol Çıkışı Iğdır"], previewImage: image, ...values };
+        root.render(h(State.Provider, { value: state }, h(Main)));
+        await wait(40);
+        measure(name);
+    };
+    const expect = (title, passed, actual) => console.log(`${passed ? "ok" : "FAIL"} ${title}${passed ? "" : " " + actual}`);
+    const click = (label) => {
+        const button = [...document.querySelectorAll("button")].find((b) => label.test(b.textContent) && !b.disabled);
+        button ? button.click() : expect(`button ${label}`, false, "is missing");
+    };
+
+    const ghost = (confidence, canFlip = true, extra = {}) => ({ toolMode: "AutoSign", autoSign: { skipReason: "None", confidence, canFlip, theme: "StateRoadBlue", themeChoice: "Setting", ...extra } });
+    const refusal = (skipReason, canFlip = true) => ({ toolMode: "AutoSign", autoSign: { skipReason, confidence: 0, canFlip, theme: "StateRoadBlue", themeChoice: "Setting" } });
+    for (const template of ["LaneOverhead", "ExitDiverge", "DistanceKm", "Settlement", "StructureInfo"]) {
+        const states = { open: {}, place: { toolMode: "Place" }, edit: { toolMode: "Edit", hasSelection: true }, read: { toolMode: "Read", hasSelection: true }, "auto-wait": { toolMode: "AutoSign" }, "auto-ghost": ghost(100) };
+        for (const [state, values] of Object.entries(states)) await show(`${template}/${state}`, { config: { ...config, template }, ...values });
+    }
+    for (const reason of ["DeadEnd", "TooCloseToDecision", "DuplicateNearbySign", "NoMeaningfulTargets", "LowConfidence", "UnsupportedRoad"]) await show(`auto-refused/${reason}`, { config, ...refusal(reason) });
+    // 5 ve 6 şeritli levhalar: seçici altı düğmelidir, dört bölmenin sekmeleri de sığar.
+    const wide = { "4+1": [4, 1], "3+2": [3, 2], "4+2": [4, 2], "5+1": [5, 1], "3+1+1+1": [3, 1, 1, 1], 5: [5], 6: [6] };
+    for (const [name, spans] of Object.entries(wide)) {
+        const panels = spans.map((span, i) => panel(span, i ? "ExitRight" : "DownLane", [block("None", "O-4 E80", ["Woburn | Hedley"])]));
+        await show(`lanes/${name}`, { config: { ...config, laneCount: spans.reduce((a, b) => a + b), panels }, activePanel: 0, ...ghost(100) });
+        const row = [...document.querySelectorAll("[class*=options]")].find((r) => r.textContent === "123456");
+        if (only) { row?.scrollIntoView({ block: "center" }); continue; }
+        const enabled = [...(row?.children ?? [])].filter((b) => !b.disabled).length;
+        expect(`lanes/${name}: six buttons, ${7 - spans.length} of them usable`, row?.children.length === 6 && enabled === 7 - spans.length, row?.outerHTML);
+        calls.length = 0;
+        [...row.children].filter((b) => !b.disabled).pop().click();
+        expect(`lanes/${name}: the widest choice is sent`, calls.join(" ") === `setPanelLaneSpan:0:${7 - spans.length}`, calls.join(" "));
+    }
+    for (const template of ["ExitDiverge", "DistanceKm"]) {
+        await show(`lanes/${template}`, { config: { ...config, template, laneCount: 6 }, toolMode: "Edit", hasSelection: true });
+        if (!only) expect(`${template} has the same six buttons`, [...document.querySelectorAll("[class*=options]")].some((r) => r.textContent === "123456"), "");
+    }
+    await show("report", { config, toolMode: "Read", hasSelection: true, roadReport: report });
+    await show("report/auto-ghost", { config, ...ghost(86), roadReport: report });
+
+    if (!only) {
+        const text = () => document.querySelector("[class*=placement-bar]").textContent;
+        await show("auto-ghost/one-way", { config, ...ghost(86, false) });
+        const flip = [...document.querySelectorAll("button")].find((b) => /\(R\)$/.test(b.textContent));
+        expect("a one-way road cannot be flipped", flip.disabled, flip.outerHTML);
+        await show("auto-ghost/buttons", { config, ...ghost(86) });
+        calls.length = 0;
+        click(/^(Onayla|Confirm)$/); click(/\(R\)$/); document.querySelector("[class*=color-switch] button").click(); click(/^(Vazgeç|Dismiss)$/); click(/^(Akıllı Öneri|Auto Sign)$/);
+        expect("the buttons ask for the right actions", calls.join(" ") === "autoSignAction:Confirm autoSignAction:Flip autoSignAction:SwitchColor autoSignAction:Dismiss setToolMode:None", calls.join(" "));
+        // Renk düğmesi: yaklaşık 28 px'lik kare; rengi yolun adı belirliyorsa pasif, cadde levhasında yok.
+        const square = () => document.querySelector("[class*=color-switch]");
+        for (const template of ["LaneOverhead", "StructureInfo"]) {
+            for (const theme of ["StateRoadBlue", "HighwayGreen"]) {
+                await show(`auto-color/${template}/${theme}`, { config: { ...config, template }, ...ghost(100, true, { theme }) });
+                const box = square().getBoundingClientRect(), color = getComputedStyle(square().querySelector("[class*=swatch]")).backgroundColor;
+                expect(`${theme} square of ${Math.round(box.width)} px`, Math.abs(box.width - 28) < 1 && color === (theme === "HighwayGreen" ? "rgb(0, 106, 80)" : "rgb(0, 64, 140)"), `${box.width} ${color}`);
+            }
+        }
+        await show("auto-color/fixed-by-name", { config, ...ghost(100, true, { theme: "HighwayGreen", themeChoice: "RoadCode" }) });
+        expect("a road code turns the colour button off", square().querySelector("button").disabled, square().outerHTML);
+        await show("auto-color/street", { config, ...ghost(100, true, { theme: "UrbanWhite", themeChoice: "None" }) });
+        expect("a street has no colour button", !square(), text());
+        await show("auto-refused/one-way", { config, ...refusal("DeadEnd", false) });
+        expect("a refusal has a reason and nothing to confirm", /(Çıkmaz sokak|Dead end)/.test(text()) && !/(Onayla|Confirm)/.test(text()) && !square(), text());
+        // Eski sonuç, mod kapanınca panelde kalmaz.
+        await show("place/after-auto", { config, toolMode: "Place", autoSign: ghost(90).autoSign });
+        expect("outside the mode there is no trace of it", !/(Onayla|Confirm|%)/.test(text()), text());
+        calls.length = 0;
+        click(/^(Akıllı Öneri|Auto Sign)$/);
+        expect("the button opens the mode", calls.join(" ") === "setToolMode:AutoSign", calls.join(" "));
+    }
+    console.log("DONE");
+</script>

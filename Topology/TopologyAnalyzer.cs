@@ -13,6 +13,9 @@ namespace TurkishSignBuilder.Topology
     {
         public const float NearJunctionDistance = 15;
 
+        /// <summary>Karar noktasından sonra, kolun bir sonraki ayrımının arandığı mesafe (metre).</summary>
+        public const float NextSplitRange = 1000;
+
         /// <summary>Eşdeğer iki otoyol kolunun sapmaları arasındaki en büyük fark (derece); üstünde biri ana hattır.</summary>
         private const float ForkBalance = 15;
 
@@ -117,7 +120,7 @@ namespace TurkishSignBuilder.Topology
                 report.DecisionDistance = Math.Min(at.Distance, query.MaxDistance);
                 if (at.Distance > query.MaxDistance)
                     return Stop(DecisionKind.None, RoadAheadFlags.DecisionOutOfRange);
-                if (ahead.Arrive(node, at.Distance))
+                if (ahead.Arrive(node, at.Distance, at.Step))
                     return Stop(DecisionKind.OutsideConnection);
                 if (node.IsBoundary)
                     return Stop(DecisionKind.None, RoadAheadFlags.DecisionOutOfRange);
@@ -129,9 +132,7 @@ namespace TurkishSignBuilder.Topology
                     return Stop(DecisionKind.DeadEnd, RoadAheadFlags.DeadEnd);
                 if (next.Count > 1)
                 {
-                    var heading = Heading(graph, at.Step, atEnd: true);
-                    var diverges = next.All(s => s.OpposingLanes == 0 && Math.Abs(TurnAngles.Between(heading, Heading(graph, s, atEnd: false))) <= TurnAngles.Slight);
-                    return Stop(diverges ? DecisionKind.Diverge : DecisionKind.Junction);
+                    return Stop(IsDiverge(graph, at.Step, next) ? DecisionKind.Diverge : DecisionKind.Junction);
                 }
 
                 if (IsRoadChange(at.Step, next[0]))
@@ -151,6 +152,50 @@ namespace TurkishSignBuilder.Topology
                 report.Decision = kind;
                 report.Flags |= flags;
                 return at;
+            }
+        }
+
+        private static bool IsDiverge(RoadGraph graph, RoadStep from, IReadOnlyList<RoadStep> next)
+        {
+            var heading = Heading(graph, from, atEnd: true);
+            return next.All(s => s.OpposingLanes == 0 && Math.Abs(TurnAngles.Between(heading, Heading(graph, s, atEnd: false))) <= TurnAngles.Slight);
+        }
+
+        /// <summary>
+        /// Bir kolun ileride ayrıldığı düğümde her devamın tarafı, verilen sırayla. Karar noktasının kurallarıyla bulunur: otoyol
+        /// ayrımında taraf ana hatta göredir, kıvrılan ana hattan düz ayrılan rampa da sağdadır.
+        /// </summary>
+        /// <param name="roadName">Kolun bilinen son adı.</param>
+        public static SplitSide[] GetSplitSides(RoadGraph graph, RoadStep from, string roadName, IReadOnlyList<RoadStep> next)
+        {
+            // Halkanın kolları ancak dolaşılarak bulunur; halkaya giriş kenarının yönü hiçbirini anlatmaz.
+            if (next.Any(s => s.Has(RoadEdgeFlags.Roundabout)))
+                return new SplitSide[next.Count];
+
+            var heading = Heading(graph, from, atEnd: true);
+            var isDiverge = IsDiverge(graph, from, next);
+            var exits = Classify(graph, next.Select(s => new RoadExit(s, TurnAngles.Between(heading, Heading(graph, s, atEnd: false)), 0)).ToList(),
+                new Approach(from, 0, default, roadName), isDiverge).ToList();
+            var main = exits.FindIndex(e => e.Role == ExitRole.Mainline);
+            return next.Select(s => GetSide(exits.FindIndex(e => e.Step.Equals(s)))).ToArray();
+
+            // Kollar sağdan sola sıralıdır.
+            SplitSide GetSide(int index)
+            {
+                if (isDiverge && from.Has(RoadEdgeFlags.Highway))
+                {
+                    if (main >= 0)
+                        return index == main ? SplitSide.Straight : index < main ? SplitSide.Right : SplitSide.Left;
+                    return index == 0 ? SplitSide.Right : index == exits.Count - 1 ? SplitSide.Left : SplitSide.Straight;
+                }
+
+                switch (exits[index].Direction)
+                {
+                    case TurnDirection.Straight: return SplitSide.Straight;
+                    case TurnDirection.SlightRight: case TurnDirection.Right: return SplitSide.Right;
+                    case TurnDirection.SlightLeft: case TurnDirection.Left: return SplitSide.Left;
+                    default: return exits[index].Angle > 0 ? SplitSide.Right : SplitSide.Left; // Keskin dönüş.
+                }
             }
         }
 

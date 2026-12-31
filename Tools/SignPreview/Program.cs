@@ -10,12 +10,13 @@ using TurkishSignBuilder.Rendering;
 namespace TurkishSignBuilder.Tools
 {
     /// <summary>
-    /// Kullanım: SignPreview [çıktı klasörü] [--mod TurkishSignBuilder.dll] [--size 832x360 | --plates | --aliases]
+    /// Kullanım: SignPreview [çıktı klasörü] [--mod TurkishSignBuilder.dll] [--size 832x360 | --plates | --aliases | --lettering]
     /// --mod verilirse çizimi bu exe'deki kopya değil, oyundaki gibi bayt dizisinden yüklenen derlenmiş mod yapar.
     /// --plates verilirse birleşik görsel yerine 3D modelin plaka dokuları tek tek yazılır.
+    /// --lettering verilirse dosya yazılmaz; otoyol ve devlet yolu harflerinin kalınlığı ve aralığı çizilen piksellerden ölçülür.
     /// --aliases verilirse dosya yazılmaz; İngilizce piktogram etiketlerinin Türkçeleriyle aynı PNG'yi verdiği denetlenir.
     /// </summary>
-    internal static class Program
+    internal static partial class Program
     {
         /// <summary>Türkçe etiket ve İngilizce karşılıkları.</summary>
         private static readonly string[][] s_Aliases =
@@ -51,6 +52,9 @@ namespace TurkishSignBuilder.Tools
                 Console.WriteLine("Runtime: " + (Type.GetType("Mono.Runtime") != null ? "Mono" : ".NET Framework") + " " + Environment.Version);
                 if (Array.IndexOf(args, "--aliases") >= 0)
                     return CheckAliases(CreateRenderer(assembly));
+
+                if (Array.IndexOf(args, "--lettering") >= 0)
+                    return CheckLettering(assembly);
 
                 Directory.CreateDirectory(output);
                 if (Array.IndexOf(args, "--plates") >= 0)
@@ -260,6 +264,20 @@ namespace TurkishSignBuilder.Tools
                 yield return Portal($"Badges_{badges}_Lanes2", Bay(2, blue, ArrowType.DownAndExitRight, codes, "Ankara"));
             }
 
+            foreach (var lanes in new[] { 5, 6 })
+            {
+                for (var badges = 1; badges <= 3; badges++)
+                    yield return Portal($"Badges_{badges}_Lanes{lanes}", Bay(lanes, blue, ArrowType.DownLane, string.Join(" ", new[] { "D.100", "E.80", "D.575" }, 0, badges), "Ankara"));
+            }
+
+            yield return Portal("Lanes_4_1", Bay(4, blue, ArrowType.DownLane, "E80", "Woburn | Hedley"), Bay(1, blue, ArrowType.ExitRight, "", "Jamesport", "Barnegat Light"));
+            yield return Portal("Lanes_3_2", Bay(3, green, ArrowType.DownLane, "O-4", "Woburn | Hedley"), Bay(2, green, ArrowType.ExitRight, "O-7", "Kınalı", "Edirne"));
+            yield return Portal("Lanes_4_2", Bay(4, green, ArrowType.DownLane, "O-4 E80", "Ankara", "Bolu"), Bay(2, blue, ArrowType.ExitRight, "D.100", "Gebze"));
+            yield return Portal("Lanes_5_1", Bay(5, green, ArrowType.DownLane, "O-4 E80", "Ankara | Bolu | Düzce"), Bay(1, green, ArrowType.ExitRight, Block(white, "", "Kadıköy")));
+            yield return Portal("Lanes_5", Bay(5, blue, ArrowType.DownLane, "D.100 E80", "Ankara | İzmit"));
+            yield return Portal("Lanes_6", Bay(6, green, ArrowType.DownLane, "O-4", "Ankara | Bolu"));
+            yield return Portal("Lettering", Bay(2, green, ArrowType.DownLane, Block(null, "O-4", "Ankara"), Block(blue, "D.100", "Kartal")), Bay(2, blue, ArrowType.DownLane, Block(null, "D.100", "Ankara"), Block(green, "O-4", "Kartal")),
+                Bay(1, white, ArrowType.DownLane, Block(green, "", "Ankara"), Block(blue, "", "Kartal")));
             yield return Portal("Columns_6", Bay(4, blue, ArrowType.DownLane, "D.100", "Ankara | İzmit", "Bolu", "Düzce", "Sakarya", "Gebze"));
             yield return Portal("Portal_Single_Exit", Bay(2, green, ArrowType.ExitRight, "O-7 E80", "Kınalı", "Edirne").With("", "K4"));
             yield return Portal("Portal_Single_Straight", Bay(3, blue, ArrowType.Straight, "D.100", "Sakarya"));

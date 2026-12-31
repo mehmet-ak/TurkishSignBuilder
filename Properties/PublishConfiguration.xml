@@ -8,37 +8,42 @@
 Turkish Sign Builder lets you design road signs in the style of the Turkish General Directorate of Highways (KGM) and place them in your city as full 3D objects. You write the text, and the sign, its support and its proportions are generated for you.
 
 ## Features
-- **Five sign types:** Lane Overhead (1-4 independent panels side by side), Exit Diverge, Distance (km), Town Entry / Exit (KGM B-9 and B-10, with optional population and elevation) and Tunnel / Bridge / Viaduct name signs with an optional length panel.
+- **Auto Sign:** click a road and the mod suggests the sign that belongs there. It reads the road ahead, picks the sign type and the support, and fills in real destinations from your city. The suggestion stays in place as a 3D preview: change anything in the panel, then confirm it. If no sign fits, it tells you why.
+- **KGM rules built in:** Auto Sign chooses between lane signs, exits, distances, town entries and tunnel or bridge names. Destinations of another road class get a box in their own colour.
+- **Blue or green motorways:** suggested motorway signs are blue by default. Switch to green with one click next to the suggestion, or in Options. Roads with a code such as O-4 or D-100 in their name always get the right colour.
+- **Lane guidance:** if the road splits again within 1 km, names are placed side by side in the order of the coming split, so each driver finds the right lane.
+- **Five sign types:** Lane Overhead (1-4 independent panels side by side, over up to 6 lanes), Exit Diverge, Distance (km), Town Entry / Exit (KGM B-9 and B-10, with optional population and elevation) and Tunnel / Bridge / Viaduct name signs with an optional length panel.
 - **Six supports:** Full Gantry, L-Cantilever, T-Cantilever for medians, Twin Post, Single Post and a Bridge Mount without poles. Gantries adapt to the width of the road.
 - **Four road classes:** Motorway Green, State Road Blue, Urban White and Tourist Brown, which can also be combined as boxes on one sign.
 - **Route badges, exit plates, arrows and 17 pictograms,** for example [airport], [hospital] or [bus_station]. All Turkish characters are supported.
 - **Readable at night:** sign faces behave like reflective material. Choose Off, Low or High under Night Brightness in Options.
 - **Bridges and viaducts:** on elevated roads the posts stand on the deck, inside the parapets. The concrete base can be short, reach down to the ground or be chosen automatically.
+- **City streets, sound barriers and sunken roads:** on streets with building lots the posts stand on the sidewalk, next to a sound barrier suggested signs hang above the road, and in a cutting signs stay between the walls.
 - **Fine-tuning:** adjust height, sideways position and angle in small steps, before or after placing.
 - **Presets:** five ready-made KGM designs, plus your own designs saved by name and available in every city.
 - **Live preview** while you type, on the panel and at the cursor.
 - **Edit at any time:** select a placed sign to change, move, copy or delete it.
-- **Read Road:** click a road to see the next junction and where each exit leads: districts, roads, tunnels, bridges and outside connections, with distances. Use it to decide what to write on a sign.
+- **Read Road:** click a road to see the next junction and where each exit leads: districts, roads, tunnels, bridges and outside connections, with distances. It only shows information.
 - **Light on memory:** identical signs share their textures and meshes.
 - **English and Turkish interface.** Switch with TR | EN in the panel header or in Options.
 
 ## How to use
 1. Open the panel with the sign button at the top left of the screen.
-2. Choose a support and a template, or start from **Presets**, then fill in the sign.
-3. Press **Place** and click a road. The sign aligns itself with the road; on open terrain it stands freely.
-4. Press **R** to turn the sign and use **Fine-Tuning** to adjust its position. Right click or Esc goes back one step.
+2. Press **Auto Sign** and click a road. Check the suggestion, change it in the panel if you like, then press **Confirm** or Enter.
+3. To design a sign yourself, choose a support and a template or start from **Presets**, fill it in, press **Place** and click a road. The sign aligns itself with the road; on open terrain it stands freely.
+4. Press **R** to turn the sign, or to get a suggestion for the other direction of a two-way road. Use **Fine-Tuning** to adjust its position. Right click or Esc goes back one step.
 5. Press **Select / Edit** and click a sign to change it later.
-6. Not sure what to write? Press **Read Road** and click the road, or press **Read From Selected Sign**.
+6. To see where a road leads, press **Read Road** and click it, or press **Read From Selected Sign**.
 
 ## Save-Safe
-- Signs are stored separately from the city's own objects, and roads and buildings are never modified. Read Road only looks at the roads and saves nothing.
-- Cities saved with an older version keep all their signs. Signs on bridges stay where they were until you edit them.
+- Signs are stored separately from the city's own objects, and roads and buildings are never modified. Auto Sign and Read Road only look at the roads.
+- Fully compatible with cities, presets and settings from every 1.x version. All signs stay where you placed them; motorway and state road signs get the improved lettering of 2.0.
 - If you remove the mod, your city still loads normally, just without the signs.
 - If you do **not** save while the mod is missing, all signs return when you reinstall it.
 - If you **do** save without the mod, the signs are permanently removed from that save.
 
 ## Türkçe
-KGM standartlarında 3D yol tabelaları tasarlayıp şehrinize yerleştirin: tam portal, L ve T konsol, çift ve tek direk, köprü montajı. Şerit, çıkış, mesafe, yerleşim giriş/çıkış ve tünel/köprü/viyadük levhaları; gece okunabilen levha yüzleri, viyadük tabliyesine oturan ayaklar, ince ayar ve kaydedilebilen şablonlar. Yoldan Oku ile bir yola tıklayıp ilerideki kavşağı, çıkışları ve her çıkışın götürdüğü ilçe, yol ve şehir dışı bağlantıları mesafeleriyle görün. Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir. Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
+KGM standartlarında 3D yol tabelaları tasarlayıp şehrinize yerleştirin. Akıllı Öneri ile bir yola tıklayın: mod ilerideki yolu okur, uygun levhayı ve taşıyıcıyı seçer, şehrinizdeki gerçek hedefleri yazar ve yerinde 3D önizleme olarak gösterir; isterseniz değiştirip onaylayın. Otoyol levhaları varsayılan olarak mavidir, tek tıkla yeşile döner. 6 şeride kadar destek; 1 km içindeki sonraki ayrıma göre yan yana hedefler. Taşıyıcılar: tam portal, L ve T konsol, çift ve tek direk, köprü montajı. Şerit, çıkış, mesafe, yerleşim giriş/çıkış ve tünel/köprü/viyadük levhaları; gece okunabilen levha yüzleri, viyadük tabliyesine oturan ayaklar, ince ayar ve kaydedilebilen şablonlar. Yoldan Oku ile bir yola tıklayıp ilerideki kavşağı, çıkışları ve her çıkışın götürdüğü ilçe, yol ve şehir dışı bağlantıları mesafeleriyle görün. Arayüz Türkçe ve İngilizcedir; panel başlığındaki TR | EN düğmesiyle değiştirilir. 1.x sürümlerinin kayıtları ve şablonları aynen çalışır. Mod kaldırılırsa kayıt bozulmadan açılır. Modsuzken üzerine kaydetmezseniz tabelalar mod geri yüklendiğinde geri gelir; modsuz kaydederseniz kalıcı olarak silinir.
 
 [Source Code &amp; Issues](https://github.com/mehmet-ak/TurkishSignBuilder)
 
@@ -46,28 +51,40 @@ This is an unofficial fan project and is not affiliated with KGM.
 	</LongDescription>
 	<Thumbnail Value="Properties/Thumbnail.png" />
 	<!--Oyun içi görüntüler; yazıldıkları sırayla gönderilir.-->
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.14.40.30.jpg" />
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.51.92.jpg" />
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.26.80.jpg" />
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.18.05.97.jpg" />
-	<Screenshot Value="Properties/Screenshots/Cities  Skylines II Screenshot 2026.12.28 - 02.16.29.23.jpg" />
+	<Screenshot Value="Properties/Screenshots/1.jpg" />
+	<Screenshot Value="Properties/Screenshots/2.jpg" />
+	<Screenshot Value="Properties/Screenshots/3.jpg" />
+	<Screenshot Value="Properties/Screenshots/4.jpg" />
+	<Screenshot Value="Properties/Screenshots/5.jpg" />
+	<Screenshot Value="Properties/Screenshots/6.jpg" />
+	<Screenshot Value="Properties/Screenshots/7.jpg" />
+	<Screenshot Value="Properties/Screenshots/8.jpg" />
 	<Tag Value="Code Mod" />
 	<!--Yapay zekâ beyanı, en fazla 1000 karakter. AiTag bilerek yazılmadı: geçerli adları yalnızca Paradox sunucusu verir, bilinmeyen ad yayını durdurur.-->
 	<Disclosure Value="This mod was developed with the help of an AI coding assistant (Claude), which was used for the code, the interface texts, this description and the thumbnail layout. The screenshots are taken in the game, and the mod was tested in the game by the author." />
 	<ForumLink Value="" />
 	<ExternalLink Type="github" Url="https://github.com/mehmet-ak/TurkishSignBuilder" />
 	<!--UI/mod.json içindeki sürümle aynı tutulur.-->
-	<ModVersion Value="1.2.0" />
+	<ModVersion Value="2.0.0" />
 	<GameVersion Value="1.7.*" />
 	<!--Yalnızca NewVersion ve Update ile gönderilir. LongDescription gibi girintisiz yazılır.-->
-	<ChangeLog>New: Read Road
-- Click any road to see what lies ahead of a driver: the first junction, motorway exit, fork or roundabout, and each exit from right to left with the districts, roads, tunnels, bridges and outside connections it leads to, with distances.
-- Press Read From Selected Sign to read the road in front of a sign you have already placed, and Flip to read a two-way road in the other direction.
-- A ring and an arrow on the road show the point and the direction being read, also on bridges and slopes.
-- The result opens in its own window next to the panel. It can be moved, collapsed and closed.
-- Follows one-way roads and forbidden turns, and finds outside connections up to 15 km away along motorways and main roads.
-- Names you gave to roads are marked, so you can tell them from the names made up by the game.
-- Read Road only shows information. It does not fill in signs and never changes your roads.
+	<ChangeLog>New: Auto Sign
+- Click a road and get the sign that belongs there. Auto Sign reads the road ahead, follows KGM rules to choose the sign type and the support, and fills in real destinations from your city.
+- The suggestion stays on the road as a 3D preview. Change anything in the panel, press R for the other direction of a two-way road, then confirm with one click or Enter.
+- Destinations of another road class get a box in their own colour: green for motorways, blue for state roads, white for streets and districts.
+- Suggested motorway signs are blue by default. Switch between blue and green with one click next to the suggestion, or in Options.
+- If the road splits again within 1 km, names stand side by side in the order of that split, for example Woburn | Hedley.
+- When no sign fits, for example too close to a junction or next to another sign, Auto Sign says why instead of guessing.
 
-Signs, presets and settings from earlier versions work as before.</ChangeLog>
+Roads and placement
+- Lane signs now cover up to 6 lanes.
+- On streets with building lots the posts stand on the sidewalk, clear of the buildings.
+- Next to sound barriers, suggested signs hang above the road instead of behind the barrier.
+- Signs can be placed on sunken roads and stay between the walls.
+
+Improvements and fixes
+- Lane markings of the road behind no longer show through on sign faces.
+- Lettering is closer to the KGM drawings: widely spaced on motorway signs, tighter on state road signs, and bold in the green and blue boxes of other signs.
+
+Cities, presets and settings from every 1.x version work as before. Signs you have already placed stay where they are and get the new lettering.</ChangeLog>
 </Publish>
