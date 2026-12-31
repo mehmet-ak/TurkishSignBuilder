@@ -15,7 +15,7 @@
 		<Compile Include="..\..\Domain\*.cs" Link="Domain\%(Filename)%(Extension)" />
 		<Compile Include="..\..\Rendering\*.cs" Link="Rendering\%(Filename)%(Extension)" />
 		<Compile Include="..\..\Geometry\*.cs" Link="Geometry\%(Filename)%(Extension)" />
-		<Compile Include="..\GraphCheck\TestCity.cs" Link="TestCity.cs" />
+		<Compile Include="..\GraphCheck\TestCity.cs;..\GraphCheck\TwoExits.cs" Link="%(Filename)%(Extension)" />
 		<EmbeddedResource Include="..\..\Resources\Fonts\*.ttf;..\..\Resources\Icons\*.svg" LogicalName="%(Filename)%(Extension)" />
 	</ItemGroup>
 

@@ -87,29 +87,26 @@ namespace TurkishSignBuilder.Rendering
             }
 
             /// <summary>
-            /// Rozetleri ok aralarına dağıtır (ref_devlet_yolu_yon: ↓ D.100 ↓ D.100 ↓). Az rozet simetrik yerleşir, fazla
-            /// rozet sırası bozulmadan kümelenir.
+            /// Rozetleri ok aralarına dağıtır (ref_devlet_yolu_yon: ↓ D.100 ↓ D.100 ↓). Az rozet ortadan iki yana simetrik
+            /// yerleşir; ortası olmayan levhada tek rozet iki kez yazılır. Fazla rozet sırası bozulmadan kümelenir.
             /// </summary>
             private static List<List<RoadBadge>> SpreadBadges(List<RoadBadge> badges, int gaps)
             {
                 var result = Enumerable.Range(0, gaps).Select(_ => new List<RoadBadge>()).ToList();
-                if (badges.Count == 1 && gaps == 2)
+                if (badges.Count == 1 && gaps % 2 == 0)
                     badges.Add(badges[0]);
 
-                if (badges.Count == 1)
-                    result[gaps / 2].Add(badges[0]);
-                else if (badges.Count == 2 && gaps == 3)
-                {
-                    result[0].Add(badges[0]);
-                    result[2].Add(badges[1]);
-                }
-                else
-                {
-                    for (var i = 0; i < badges.Count; i++)
-                        result[i * gaps / badges.Count].Add(badges[i]);
-                }
-
+                for (var i = 0; i < badges.Count; i++)
+                    result[GetGap(i)].Add(badges[i]);
                 return result;
+
+                int GetGap(int i)
+                {
+                    var mirrored = badges.Count - 1 - i;
+                    if (badges.Count >= gaps || i < mirrored)
+                        return i * gaps / badges.Count;
+                    return i == mirrored ? gaps / 2 : gaps - 1 - mirrored * gaps / badges.Count;
+                }
             }
 
             private bool HasBox => m_Distance != null && m_SingleArrow;

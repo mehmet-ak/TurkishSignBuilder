@@ -266,6 +266,7 @@ namespace TurkishSignBuilder.Systems
 
             try
             {
+                sign.Placement = sign.Placement.FitFace(sign.Config, appearance.Face);
                 sign.Model = AcquireModel(appearance, sign.Placement.Structure);
             }
             catch (Exception exception)

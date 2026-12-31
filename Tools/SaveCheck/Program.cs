@@ -63,6 +63,7 @@ namespace TurkishSignBuilder.Tools
             {
                 Console.WriteLine("Runtime: " + (Type.GetType("Mono.Runtime") != null ? "Mono" : ".NET Framework"));
                 CheckRoundTrip();
+                CheckWideRoads();
                 CheckSamples();
                 CheckGolden();
                 foreach (var path in args.Skip(1))
@@ -276,6 +277,40 @@ namespace TurkishSignBuilder.Tools
                 SignPlacement.Create(s.Placement.Site, s.Config, SignLayout.BuildFace(s.Config), Ground).Structure.Equals(s.Placement.Structure)));
         }
 
+        /// <summary>
+        /// 5 ve 6 şeritli tabelalar biçimi değiştirmez: şerit sayısı baştan beri tam sayıdır, yalnızca kabul edilen aralık genişledi.
+        /// </summary>
+        private static void CheckWideRoads()
+        {
+            Console.WriteLine("Five and six lanes:");
+            var signs = new List<SignRecord>();
+            foreach (var spans in new[] { new[] { 4, 1 }, new[] { 3, 2 }, new[] { 4, 2 }, new[] { 5, 1 }, new[] { 3, 1, 1, 1 }, new[] { 5 }, new[] { 6 } })
+            {
+                var config = new SignConfig { Template = SignTemplate.LaneOverhead };
+                config.SetPanels(spans.Select((s, i) => new SignPanelConfig { LaneSpan = s, Theme = RoadTheme.HighwayGreen, ArrowType = i == 0 ? ArrowType.DownLane : ArrowType.ExitRight, Blocks = { Block(null, "O-4", "Woburn | Hedley") } }));
+                Check($"{string.Join("+", spans)} is kept by the panel", config.Panels.Select(p => p.LaneSpan).SequenceEqual(spans) && config.LaneCount == spans.Sum());
+                foreach (var carrier in new[] { CarrierType.FullGantry, CarrierType.CantileverL, CarrierType.BridgeMount })
+                {
+                    config.Carrier = carrier;
+                    var site = SignSite.OnRoad(RoadProfile.CreateDefault(spans.Sum()), false, false, new Vec3(100, 512, -200), 30);
+                    signs.Add(new SignRecord(config.Clone(), SignPlacement.Create(site, config, SignLayout.BuildFace(config), Ground)));
+                }
+            }
+
+            var data = SignSaveFormat.Encode(signs);
+            var content = SignSaveFormat.Decode(data);
+            Check($"{signs.Count} signs are read back field by field", content.Problems.Count == 0 && SameFields(signs, content.Signs) && SignSaveFormat.Encode(content.Signs).SequenceEqual(data));
+            Check("the version of the format does not change", BitConverter.ToInt32(data, 0) == 4);
+
+            // Son tabelanın (tek levha, 6 şerit) sayısı 7 yapılınca yalnızca o atlanır. Taşıyıcı, tema ve şablondan sonra gelir.
+            var broken = (byte[])data.Clone();
+            var last = data.Length - SplitSigns(data).Last().Length + 3;
+            var before = BitConverter.ToInt32(broken, last);
+            BitConverter.GetBytes(7).CopyTo(broken, last);
+            content = SignSaveFormat.Decode(broken);
+            Check($"seven lanes are refused, only for that sign: {string.Join(" ", content.Problems)}", before == 6 && content.Problems.Count == 1 && content.Signs.Count == signs.Count - 1 && !content.Unreadable);
+        }
+
         private static bool SameFields(IReadOnlyList<SignRecord> expected, IReadOnlyList<SignRecord> actual)
         {
             var differences = new List<string>();
@@ -312,8 +347,21 @@ namespace TurkishSignBuilder.Tools
                 // Örneklerin engebeli arazisinde bazı yollar 1 m'den yüksektedir. Kayıttan okunan tabela yazıldığı gibi durur; kısa kaideye ancak düzenlenince geçer.
                 var ground = expected.Select((s, i) => !s.Placement.Site.IsConfined ? i : -1).Where(i => i >= 0).ToList();
                 Check($"all {signs.Count} signs keep the geometry they were saved with", signs.Count == expected.Count && signs.All(s => !s.Placement.Structure.IsCompact && !s.Placement.Site.IsConfined));
-                Check($"the {ground.Count} signs on ground roads and terrain are still placed exactly the same way", ground.Count > signs.Count / 4
-                    && SameFields(ground.Select(i => expected[i]).ToList(), ground.Select(i => signs[i]).ToList()) && ground.All(i => SameMesh(expected[i], signs[i])));
+
+                // v2.0.0'da yazı genişlikleri değişti. Oyun gibi yüklenen yol üstü tabelası bugün konmuş gibi durur: oklar yine şeritlerin üstündedir.
+                var loaded = signs.Select(s => new SignRecord(s.Config, s.Placement.FitFace(s.Config, SignLayout.BuildFace(s.Config)))).ToList();
+                bool IsRoadside(int i) => signs[i].Config.Carrier == CarrierType.TwinPost || signs[i].Config.Carrier == CarrierType.SinglePost;
+                var overhead = ground.Where(i => !IsRoadside(i)).ToList();
+                Check($"the {overhead.Count} overhead signs on ground roads and terrain load as if placed today ({overhead.Count(i => loaded[i].Placement != signs[i].Placement)} refitted to the new letters)", overhead.Count > signs.Count / 8
+                    && SameFields(overhead.Select(i => expected[i]).ToList(), overhead.Select(i => loaded[i]).ToList()) && overhead.All(i => SameMesh(expected[i], loaded[i])));
+                Check("no post, footing or position moves while loading, on the ground or on a bridge", signs.Zip(loaded, (a, b) => a.Placement.Structure.Posts.SequenceEqual(b.Placement.Structure.Posts)
+                    && a.Placement.Structure.FoundationDepth == b.Placement.Structure.FoundationDepth && a.Placement.Structure.FaceBottom == b.Placement.Structure.FaceBottom
+                    && a.Placement.Position.Equals(b.Placement.Position) && a.Placement.Heading == b.Placement.Heading).All(e => e));
+                var roadside = Enumerable.Range(0, signs.Count).Where(IsRoadside).ToList();
+                Check($"the {roadside.Count} roadside signs stay as written and still cover their posts", roadside.All(i => ReferenceEquals(loaded[i].Placement, signs[i].Placement)
+                    && new SignModelData(SignLayout.BuildFace(signs[i].Config), signs[i].Placement.Structure).Plates is var plates
+                    && signs[i].Placement.Structure.Posts.All(p => p > plates.Min(b => b.Left) + 0.05f && p < plates.Max(b => b.Right) - 0.05f)));
+                Check("loading twice changes nothing more", loaded.All(s => ReferenceEquals(s.Placement.FitFace(s.Config, SignLayout.BuildFace(s.Config)), s.Placement)));
                 Check("configs are unchanged", expected.Zip(signs, (a, b) => a.Config.Equals(b.Config)).All(e => e));
             }
         }

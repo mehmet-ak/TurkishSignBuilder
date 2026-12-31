@@ -5,6 +5,7 @@ import {
     addPanel,
     ArrowType,
     MAX_LANES,
+    MAX_PANELS,
     PlaqueColor,
     removePanel,
     selectPanel,
@@ -78,7 +79,7 @@ export const PanelTabs = ({ panels }: PanelProps) => {
                 colorClass: THEME_COLORS[panel.theme],
             }))}
             active={active}
-            max={MAX_LANES}
+            max={MAX_PANELS}
             addLabel="+"
             addTooltip={strings.addPanel}
             removeTooltip={strings.removePanel}

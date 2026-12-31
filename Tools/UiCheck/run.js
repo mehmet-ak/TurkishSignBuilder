@@ -19,7 +19,7 @@ copy(path.join(root, "UI/node_modules/react-dom/umd/react-dom.development.js"), 
 const jobs = [["Turkish", ""], ["English", ""]];
 if (output) {
     fs.mkdirSync(output, { recursive: true });
-    for (const language of ["Turkish", "English"]) for (const only of ["LaneOverhead/auto-wait", "LaneOverhead/auto-ghost", "auto-refused/DuplicateNearbySign"]) jobs.push([language, only]);
+    for (const language of ["Turkish", "English"]) for (const only of ["LaneOverhead/auto-wait", "LaneOverhead/auto-ghost", "auto-refused/DuplicateNearbySign", "lanes/3+1+1+1"]) jobs.push([language, only]);
 }
 
 // Arka plandaki sekmenin zamanlayıcıları saniyede bire düşmesin; yoksa aynı denetimler 40 saniye sürer.

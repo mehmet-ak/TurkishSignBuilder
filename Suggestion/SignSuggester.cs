@@ -84,9 +84,9 @@ namespace TurkishSignBuilder.Suggestion
         {
             // Tek bölmenin metinleri ortak alanların kendisidir; onlara dokunmak levhayı değiştirirdi.
             if (config.Destinations.Count == 0 && config.Panels.Count > 1)
-                config.Destinations = SignConfig.NormalizeDestinations(config.Panels.SelectMany(p => p.Blocks).SelectMany(b => b.Destinations));
+                config.Destinations = SignConfig.NormalizeDestinations(SignColumns.Split(config.Panels.SelectMany(p => p.Blocks).SelectMany(b => b.Destinations)));
             if (config.PlaceName.Length == 0 && config.Destinations.Count > 0)
-                config.PlaceName = SignConfig.NormalizeName(config.Template == SignTemplate.DistanceKm ? SignLayout.SplitDistance(config.Destinations[0]).Name : config.Destinations[0]);
+                config.PlaceName = SignConfig.NormalizeName(config.Template == SignTemplate.DistanceKm ? SignLayout.SplitDistance(config.Destinations[0]).Name : SignColumns.Split(config.Destinations).First());
         }
 
         /// <summary>Hedeflere bakmadan verilen kesin retler.</summary>
@@ -250,6 +250,7 @@ namespace TurkishSignBuilder.Suggestion
 
             if (!IsWorthwhile())
                 return null;
+            config = SignColumns.Arrange(config, shown, c => SignLegibility.GetLetterHeight(c, input.RoadProfile));
 
             var isDiverge = report.Decision == DecisionKind.Diverge;
             var decision = (isDiverge ? 1 : 0.9f) - (shown.Any(a => a.IsTruncated) ? SignConfidence.TruncatedPenalty : 0);

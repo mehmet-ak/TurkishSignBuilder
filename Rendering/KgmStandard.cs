@@ -151,13 +151,14 @@ namespace TurkishSignBuilder.Rendering
         public static ThemeStyle GetTheme(RoadTheme theme)
         {
             // Referans harf gövdesi otoyolda 0,20H, diğerlerinde 0,155H; Overpass Bold 0,167H, SemiBold 0,149H'dir.
-            // Siyah yazı beyaz zeminde optik olarak kalın göründüğü için yalnızca şehir içi SemiBold kullanır.
+            // Siyah yazı beyaz zeminde optik olarak kalın göründüğü için yalnızca şehir içi SemiBold kullanır. Otoyol yazısı
+            // geniş, devlet yolununki dar aralıklıdır.
             switch (theme)
             {
                 case RoadTheme.HighwayGreen:
-                    return new ThemeStyle(Green, SignColor.White, SignFont.Bold, 0.16);
+                    return new ThemeStyle(Green, SignColor.White, SignFont.Bold, 0.27, ownsLettering: true);
                 case RoadTheme.StateRoadBlue:
-                    return new ThemeStyle(Blue, SignColor.White, SignFont.Bold, 0.27);
+                    return new ThemeStyle(Blue, SignColor.White, SignFont.Bold, 0.16, ownsLettering: true);
                 case RoadTheme.TouristBrown:
                     return new ThemeStyle(Brown, SignColor.White, SignFont.Bold, 0.27);
                 default:
@@ -203,8 +204,12 @@ namespace TurkishSignBuilder.Rendering
         public SignFont Font { get; }
         public double OverheadTracking { get; }
 
-        public ThemeStyle(SignColor ground, SignColor foreground, SignFont font, double overheadTracking)
+        /// <summary>Otoyol ve devlet yolu yazısı, başka zemindeki kutusunda da kendi kalınlığını ve aralığını korur.</summary>
+        public bool OwnsLettering { get; }
+
+        public ThemeStyle(SignColor ground, SignColor foreground, SignFont font, double overheadTracking, bool ownsLettering = false)
         {
+            OwnsLettering = ownsLettering;
             Ground = ground;
             Foreground = foreground;
             Font = font;

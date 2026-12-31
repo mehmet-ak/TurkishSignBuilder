@@ -54,8 +54,8 @@ namespace TurkishSignBuilder.Tools
                     var name = Pick(s_Names);
                     switch (random.Next(structures ? 7 : 4))
                     {
-                        case 0: return Outside(name, distance, Chance(0.3), Chance(0.5));
-                        case 1: return District(name, distance, highway && Chance(0.5), Chance(0.3));
+                        case 0: return Outside(name, distance, Chance(0.3), Chance(0.5), (SplitSide)random.Next(4));
+                        case 1: return District(name, distance, highway && Chance(0.5), Chance(0.3), (SplitSide)random.Next(4));
                         case 2: case 3: return Road(name, distance, Chance(0.5), highway && Chance(0.3), Chance(0.3), Chance(0.4));
                         case 4: return Tunnel(name, Distance(500), Distance(9000));
                         case 5: return District(name, Distance(300));
@@ -94,7 +94,9 @@ namespace TurkishSignBuilder.Tools
         {
             var config = result.SuggestedConfig;
             var direct = all.Where(d => d.IsShortest && !string.IsNullOrWhiteSpace(d.Name)).SelectMany(d => new[] { RoadCodes.ToSignText(d.Name), RoadCodes.Parse(d.Name).Text }).ToList();
-            var rows = config.Destinations.Concat(config.SubPanelDestinations).Concat(config.Panels.SelectMany(p => p.Blocks).SelectMany(b => b.Destinations)).Concat(new[] { config.PlaceName }).Where(r => r.Length > 0);
+            // Mesafe levhasında "|" kilometreyi, şerit levhasında yan yana adları ayırır.
+            var shared = config.Template == Domain.SignTemplate.LaneOverhead ? SignColumns.Split(config.Destinations) : config.Destinations;
+            var rows = shared.Concat(config.SubPanelDestinations).Concat(SignColumns.Split(config.Panels.SelectMany(p => p.Blocks).SelectMany(b => b.Destinations))).Concat(new[] { config.PlaceName }).Where(r => r.Length > 0);
             foreach (var row in rows)
                 Program.Check("every name on the sign is a direct destination", direct.Any(name => name.Length > 0 && row.StartsWith(name.Substring(0, Math.Min(name.Length, 30)), StringComparison.Ordinal)), $"{row}, {config}");
         }

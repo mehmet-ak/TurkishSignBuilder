@@ -62,7 +62,8 @@ export type ThemeChoice = "None" | "Setting" | "RoadCode";
 // Adlar Systems/SignLanguage.cs ile aynı olmalıdır.
 export type Language = "English" | "Turkish";
 
-export const MAX_LANES = 4;
+export const MAX_LANES = 6;
+export const MAX_PANELS = 4;
 export const MAX_BLOCKS = 3;
 
 /** Bölme içindeki tek içerik bloğu. */

@@ -72,6 +72,23 @@ namespace TurkishSignBuilder.Geometry
             return new SignPlacement(site, structure, new Vec3(position.X, level, position.Z), result.Heading);
         }
 
+        /// <summary>
+        /// Eski bir sürümün kaydettiği yol üstü tabelası, bugünkü harflerin genişliğine uydurulmuş. Kayıttaki harf boyu o günkü
+        /// levhanındır; aynen kullanılsaydı oklar şeritlerin üstünden kayardı. Ayaklar, kaide ve yer değişmez. Yol kenarı
+        /// levhası şeritlere hizalı değildir, yazıldığı gibi kalır.
+        /// </summary>
+        public SignPlacement FitFace(SignConfig config, SignFace face)
+        {
+            if (Structure.Carrier == CarrierType.TwinPost || Structure.Carrier == CarrierType.SinglePost)
+                return this;
+
+            var current = Site.CreateStructure(config, face);
+            // Ayaklar başka yerdeyse tabela başka bir yerleşim kuralıyla konmuştur; ona ancak düzenlenince dokunulur.
+            if (!current.Posts.SequenceEqual(Structure.Posts) || (current.Scale == Structure.Scale && current.FaceCenter == Structure.FaceCenter))
+                return this;
+            return new SignPlacement(Site, Structure.WithFaceOf(current), Position, Heading);
+        }
+
         /// <summary>Ayakların bastığı en alçak tabliye yüzeyinin yol eğrisine göre kotu.</summary>
         private static float GetDeckLevel(SignSite site, SignConfig config, SignStructure structure)
         {

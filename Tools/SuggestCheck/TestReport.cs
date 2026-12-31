@@ -57,12 +57,12 @@ namespace TurkishSignBuilder.Tools
         }
 
         /// <param name="highway">Şehirden otoyolla çıkılıyor.</param>
-        public static RoadDestination Outside(string name, float distance, bool detour = false, bool highway = false)
+        public static RoadDestination Outside(string name, float distance, bool detour = false, bool highway = false, SplitSide then = SplitSide.None)
         {
-            return new RoadDestination(DestinationKind.OutsideConnection, name, distance, 1, isHighway: highway) { IsShortest = !detour };
+            return new RoadDestination(DestinationKind.OutsideConnection, name, distance, 1, isHighway: highway, nextSplit: then) { IsShortest = !detour };
         }
 
-        public static RoadDestination District(string name, float distance, bool landing = false, bool detour = false) => new RoadDestination(DestinationKind.District, name, distance, 1, isLanding: landing) { IsShortest = !detour };
+        public static RoadDestination District(string name, float distance, bool landing = false, bool detour = false, SplitSide then = SplitSide.None) => new RoadDestination(DestinationKind.District, name, distance, 1, isLanding: landing, nextSplit: then) { IsShortest = !detour };
 
         public static RoadDestination Road(string name, float distance, bool custom = false, bool landing = false, bool detour = false, bool highway = false)
         {

@@ -170,6 +170,15 @@ namespace TurkishSignBuilder.Geometry
             return result;
         }
 
+        /// <summary>Ayakları ve kaidesi aynı kalan taşıyıcının, verilen taşıyıcıdaki harf boyu ve levha yeriyle kopyası.</summary>
+        public SignStructure WithFaceOf(SignStructure other)
+        {
+            var result = (SignStructure)MemberwiseClone();
+            result.Scale = other.Scale;
+            result.FaceCenter = other.FaceCenter;
+            return result;
+        }
+
         /// <param name="groundDrop">Ayakların bastığı en alçak zeminin yol yüzeyine göre derinliği.</param>
         public SignStructure WithGroundDrop(float groundDrop)
         {

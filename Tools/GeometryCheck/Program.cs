@@ -13,7 +13,7 @@ namespace TurkishSignBuilder.Tools
     /// --render verilirse her senaryo önden ve arkadan PNG olarak da çizilir. Taşıyıcı adı yalnızca çizimi daraltır;
     /// her taşıyıcı ayrı süreçte aynı anda çizdirilebilir.
     /// </summary>
-    internal static class Program
+    internal static partial class Program
     {
         private const float Tolerance = 0.011f; // Yerleşim ölçüleri santimetreye yuvarlanır.
 
@@ -27,6 +27,7 @@ namespace TurkishSignBuilder.Tools
                 Console.WriteLine("Runtime: " + (Type.GetType("Mono.Runtime") != null ? "Mono" : ".NET Framework"));
                 var output = args.Length > 1 && args[0] == "--render" ? args[1] : null;
                 CheckPlacement();
+                CheckWideRoads();
                 CheckPicking();
                 CheckGround();
                 CheckFineTuning();
@@ -155,12 +156,12 @@ namespace TurkishSignBuilder.Tools
             var configs = new Dictionary<string, SignConfig>
             {
                 ["UrbanBox"] = s_UrbanBox, ["FourPanels"] = s_FourPanels, ["TwoPanels"] = s_TwoPanels, ["Single"] = s_Single,
-                ["Exit"] = s_Exit, ["RoadsideExit"] = s_RoadsideExit, ["Distance"] = Distance,
+                ["Lanes41"] = s_WidePortals["4+1"], ["Lanes6"] = s_WidePortals["6"], ["Exit"] = s_Exit, ["RoadsideExit"] = s_RoadsideExit, ["Distance"] = Distance,
                 ["Settlement"] = s_Settlement, ["SettlementEnd"] = s_SettlementEnd, ["Tunnel"] = s_Tunnel, ["Bridge"] = s_Bridge, ["Viaduct"] = s_Viaduct,
             };
             var roads = new Dictionary<string, RoadProfile>
             {
-                ["OneWay4"] = OneWay(4), ["Divided3"] = Divided(3, 4), ["Undivided1"] = Divided(1, 0), ["Wide6"] = OneWay(6),
+                ["OneWay4"] = OneWay(4), ["Divided3"] = Divided(3, 4), ["Undivided1"] = Divided(1, 0), ["OneWay5"] = OneWay(5), ["Wide6"] = OneWay(6),
                 ["Deck14"] = s_Deck14, ["DeckHighway"] = s_DeckHighway,
             };
 
@@ -324,7 +325,9 @@ namespace TurkishSignBuilder.Tools
                 // Kirişin tamamı da gabarinin üstünde olmalı: ayaklardan uzaktaki en alçak nokta.
                 var beam = positions.Where(p => structure.Posts.All(x => Math.Abs(p.X - x) > 1)).Min(p => p.Y);
                 Check(name, $"nothing hangs below the clearance ({beam:0.00})", beam >= 5.5f - Tolerance);
-                Check(name, $"height {maxY:0.0} m is plausible", maxY > 6.3f && maxY < 13);
+                // Tek şeritli yolun üstüne asılan 5-6 şeritlik levha, karşı yöne taşmamak için oranıyla birlikte küçülür.
+                var minTop = scenario.Config.LaneCount > 4 && name.EndsWith("Undivided1") ? 5.9f : 6.3f;
+                Check(name, $"height {maxY:0.0} m is plausible", maxY > minTop && maxY < 13);
             }
 
             switch (structure.Carrier)
@@ -728,7 +731,7 @@ namespace TurkishSignBuilder.Tools
             var exit = SignLayout.BuildFace(s_Exit);
             var distance = SignLayout.BuildFace(Distance);
 
-            foreach (var lanes in new[] { 1, 2, 3, 4, 6 })
+            foreach (var lanes in new[] { 1, 2, 3, 4, 5, 6 })
             {
                 var structure = SignStructure.ForRoad(CarrierType.FullGantry, SignLayout.BuildFace(Distance), OneWay(lanes), false);
                 Report($"one-way {lanes} lanes: span {structure.Posts[1] - structure.Posts[0]:0.0} m", Near(structure.Posts[1] - structure.Posts[0], lanes * 3.5f + 3 + 1.8f));
@@ -847,7 +850,7 @@ namespace TurkishSignBuilder.Tools
                 ModelRenderer.Sample(pixels, 2, 2, 0.1f, 0.9f).R == 10 && ModelRenderer.Sample(pixels, 2, 2, 0.9f, 0.9f).R == 20
                 && ModelRenderer.Sample(pixels, 2, 2, 0.1f, 0.1f).R == 30 && ModelRenderer.Sample(pixels, 2, 2, 0.9f, 0.1f).R == 40);
 
-            foreach (var config in new[] { s_FourPanels, s_TwoPanels, s_Single, s_Exit, s_RoadsideExit, Distance, s_Settlement, s_SettlementEnd, s_Tunnel, s_Bridge, s_Viaduct })
+            foreach (var config in new[] { s_FourPanels, s_TwoPanels, s_Single, s_WidePortals["4+1"], s_WidePortals["6"], s_Exit, s_RoadsideExit, Distance, s_Settlement, s_SettlementEnd, s_Tunnel, s_Bridge, s_Viaduct })
             {
                 var plates = SignRenderer.RenderPlates(config);
                 Report($"{config.Template}: {plates.Count} opaque plates, long side {string.Join("/", plates.Select(p => Math.Max(p.Width, p.Height)))} px",
@@ -857,7 +860,7 @@ namespace TurkishSignBuilder.Tools
 
         private static void Render(Scenario scenario, SignModelData model, string output)
         {
-            if (!scenario.Name.EndsWith("OneWay4") && !scenario.Name.EndsWith("Divided3") && !scenario.Name.EndsWith("Deck14"))
+            if (!scenario.Name.EndsWith("OneWay4") && !scenario.Name.EndsWith("Lanes41_OneWay5") && !scenario.Name.EndsWith("Lanes6_Wide6") && !scenario.Name.EndsWith("Divided3") && !scenario.Name.EndsWith("Deck14"))
                 return;
 
             Directory.CreateDirectory(output);

@@ -11,8 +11,8 @@ namespace TurkishSignBuilder.Domain
     public sealed class SignConfig : IEquatable<SignConfig>
     {
         public const int MinLaneCount = 1;
-        public const int MaxLaneCount = 4;
-        public const int MaxPanels = MaxLaneCount;
+        public const int MaxLaneCount = 6;
+        public const int MaxPanels = 4;
         public const int MaxRoadCodeLength = 24;
         public const int MaxDestinations = 6;
         public const int MaxDestinationLength = 40;
@@ -108,7 +108,7 @@ namespace TurkishSignBuilder.Domain
                 SubBoxTheme = GetFallbackSubBoxTheme(theme);
         }
 
-        /// <summary>Bölmelerin 1-4 adet ve toplam en fazla 4 şerit olacak şekilde düzeltilmiş kopyası.</summary>
+        /// <summary>Bölmelerin 1-4 adet ve toplam en fazla 6 şerit olacak şekilde düzeltilmiş kopyası.</summary>
         public List<SignPanelConfig> GetLanePanels()
         {
             if (Panels == null || Panels.Count == 0)
@@ -223,7 +223,7 @@ namespace TurkishSignBuilder.Domain
             SetPanels(panels);
         }
 
-        /// <summary>Bölmenin şerit sayısını değiştirir; toplam 4'ü aşarsa diğer bölmelerin en genişi daralır.</summary>
+        /// <summary>Bölmenin şerit sayısını değiştirir; toplam 6'yı aşarsa diğer bölmelerin en genişi daralır.</summary>
         public void SetPanelLaneSpan(int index, int value)
         {
             var panels = GetLanePanels();
@@ -237,7 +237,7 @@ namespace TurkishSignBuilder.Domain
         }
 
         /// <summary>
-        /// Bir şeritlik bölme ekler: toplam 4'ün altındaysa seçili bölmenin sağına yeni şeritle, değilse en geniş
+        /// Bir şeritlik bölme ekler: toplam 6'nın altındaysa seçili bölmenin sağına yeni şeritle, değilse en geniş
         /// bölmenin sağına onun bir şeridini alarak. Yeni bölmenin sırasını, yer yoksa -1 döndürür.
         /// </summary>
         public int AddPanel(int selectedIndex)

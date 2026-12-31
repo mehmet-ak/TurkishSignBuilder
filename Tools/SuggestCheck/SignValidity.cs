@@ -67,7 +67,7 @@ namespace TurkishSignBuilder.Tools
             var panels = config.GetLanePanels();
             Program.Check("the panels are stored as they are drawn", panels.SequenceEqual(config.Panels) && panels.Sum(p => p.LaneSpan) == config.LaneCount, config);
             Program.Check("no panel is empty", panels.All(p => p.Blocks.All(b => b.RoadCode.Length > 0 || b.Destinations.Count > 0)), config);
-            Program.Check("at most three destinations per panel", panels.All(p => p.Blocks.Sum(b => b.Destinations.Count) <= 3), config);
+            Program.Check("at most three destinations per panel", panels.All(p => p.Blocks.Sum(b => SignColumns.Split(b.Destinations).Count()) <= 3), config);
             Program.Check("no two panels have the same arrow", panels.Select(p => p.ArrowType).Distinct().Count() == panels.Count, config);
         }
 

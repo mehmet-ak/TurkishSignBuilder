@@ -26,6 +26,10 @@ namespace TurkishSignBuilder.Tools
                 Check($"UI and C# agree on {name}", values.OrderBy(v => v).SequenceEqual(Enum.GetNames(mod.GetType($"TurkishSignBuilder.{type}.{name}", true)).OrderBy(v => v)));
             }
 
+            var limits = mod.GetType("TurkishSignBuilder.Domain.SignConfig", true);
+            foreach (var (name, constant, value) in new[] { ("MAX_LANES", "MaxLaneCount", 6), ("MAX_PANELS", "MaxPanels", 4) })
+                Check($"UI and C# agree on {name} = {value}", Regex.IsMatch(source, $"const {name} = {value};") && value.Equals(limits.GetField(constant).GetRawConstantValue()));
+
             // "None" dışındaki her neden iki dilde de yazılıdır.
             foreach (var language in new[] { "tr", "en" })
             {

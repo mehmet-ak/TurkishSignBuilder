@@ -22,6 +22,7 @@ namespace TurkishSignBuilder.Tools
             {
                 Console.WriteLine("Runtime: " + (Type.GetType("Mono.Runtime") != null ? "Mono" : ".NET Framework"));
                 Scenarios.Run();
+                NextSplitChecks.Run();
                 ReaderChecks.Run();
                 LongRangeChecks.Run();
                 DenseCityChecks.Run();
@@ -53,6 +54,10 @@ namespace TurkishSignBuilder.Tools
             var mirrored = TopologyAnalyzer.Analyze(city.Build(mirror: true), query);
             Check("mirrored city mirrors every exit", report.Exits.Count == mirrored.Exits.Count && report.Exits.All(e =>
                 mirrored.Exits.Any(m => m.Step.ToString() == e.Step.ToString() && m.Direction == Mirror(e.Direction) && m.Role == e.Role)), mirrored.ToString());
+            // Eşit uzaklıktaki iki yoldan hangisinin seçildiği tarafa göre değişebilir; adı ve uzaklığı eşleşenler karşılaştırılır.
+            string Sides(RoadAheadReport r, bool flip) => string.Join(";", r.Exits.OrderBy(e => e.Step.ToString()).SelectMany(e => e.Destinations.OrderBy(d => $"{d.Kind} {d.Name} {d.SourceId}").Select(d =>
+                $"{e.Step} {d.Name} {(!flip || d.NextSplit == SplitSide.Straight || d.NextSplit == SplitSide.None ? d.NextSplit : d.NextSplit == SplitSide.Left ? SplitSide.Right : SplitSide.Left)}")));
+            Check("and the sides of the next split", Sides(report, false) == Sides(mirrored, true), $"{report}{Environment.NewLine}{mirrored}");
             Check("edge budget is respected", report.VisitedEdges <= query.MaxEdges, $"{report.VisitedEdges} edges");
             return report;
         }

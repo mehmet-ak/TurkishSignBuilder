@@ -142,6 +142,23 @@
         for (const [state, values] of Object.entries(states)) await show(`${template}/${state}`, { config: { ...config, template }, ...values });
     }
     for (const reason of ["DeadEnd", "TooCloseToDecision", "DuplicateNearbySign", "NoMeaningfulTargets", "LowConfidence", "UnsupportedRoad"]) await show(`auto-refused/${reason}`, { config, ...refusal(reason) });
+    // 5 ve 6 şeritli levhalar: seçici altı düğmelidir, dört bölmenin sekmeleri de sığar.
+    const wide = { "4+1": [4, 1], "3+2": [3, 2], "4+2": [4, 2], "5+1": [5, 1], "3+1+1+1": [3, 1, 1, 1], 5: [5], 6: [6] };
+    for (const [name, spans] of Object.entries(wide)) {
+        const panels = spans.map((span, i) => panel(span, i ? "ExitRight" : "DownLane", [block("None", "O-4 E80", ["Woburn | Hedley"])]));
+        await show(`lanes/${name}`, { config: { ...config, laneCount: spans.reduce((a, b) => a + b), panels }, activePanel: 0, ...ghost(100) });
+        const row = [...document.querySelectorAll("[class*=options]")].find((r) => r.textContent === "123456");
+        if (only) { row?.scrollIntoView({ block: "center" }); continue; }
+        const enabled = [...(row?.children ?? [])].filter((b) => !b.disabled).length;
+        expect(`lanes/${name}: six buttons, ${7 - spans.length} of them usable`, row?.children.length === 6 && enabled === 7 - spans.length, row?.outerHTML);
+        calls.length = 0;
+        [...row.children].filter((b) => !b.disabled).pop().click();
+        expect(`lanes/${name}: the widest choice is sent`, calls.join(" ") === `setPanelLaneSpan:0:${7 - spans.length}`, calls.join(" "));
+    }
+    for (const template of ["ExitDiverge", "DistanceKm"]) {
+        await show(`lanes/${template}`, { config: { ...config, template, laneCount: 6 }, toolMode: "Edit", hasSelection: true });
+        if (!only) expect(`${template} has the same six buttons`, [...document.querySelectorAll("[class*=options]")].some((r) => r.textContent === "123456"), "");
+    }
     await show("report", { config, toolMode: "Read", hasSelection: true, roadReport: report });
     await show("report/auto-ghost", { config, ...ghost(86), roadReport: report });
 

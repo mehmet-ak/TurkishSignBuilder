@@ -104,6 +104,16 @@ namespace TurkishSignBuilder.Suggestion
 
         private float Turn => m_Exits.Min(e => Math.Abs(e.Angle));
 
+        /// <summary>
+        /// Levhadaki yazının, kolun bir sonraki ayrımındaki tarafı. Ayrıma varmadan ulaşılan yer yolun devamındadır. Aynı oku
+        /// paylaşan kolların ayrımları ayrı yerlerdedir; tarafları karşılaştırılmaz.
+        /// </summary>
+        public SplitSide GetSide(string text)
+        {
+            var side = m_Exits.Count > 1 ? SplitSide.None : Targets.FirstOrDefault(t => SignPanels.ToRow(t) == text)?.NextSplit ?? SplitSide.None;
+            return side == SplitSide.None ? SplitSide.Straight : side;
+        }
+
         public void KeepBestTargets(int max) => Targets = SignTarget.Select(Targets, max);
 
         /// <summary>Yanında başka satır da bulunan en uzun yazı; kolun tek satırı için null.</summary>

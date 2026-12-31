@@ -75,6 +75,19 @@ namespace TurkishSignBuilder.Topology
         Fork,
     }
 
+    /// <summary>
+    /// Kolun kendi ilk ayrımında hedefe giden taraf; ancak ayrım karar noktasından en çok
+    /// <see cref="TopologyAnalyzer.NextSplitRange"/> metre sonraysa bilinir.
+    /// </summary>
+    internal enum SplitSide
+    {
+        /// <summary>Menzilde ayrım yok, hedefe ayrımdan önce varılıyor veya ayrım parçalı bir dönel kavşak halkası.</summary>
+        None,
+        Left,
+        Straight,
+        Right,
+    }
+
     /// <summary>Sıra, hedeflerin önceliğidir.</summary>
     internal enum DestinationKind
     {
@@ -113,13 +126,17 @@ namespace TurkishSignBuilder.Topology
         /// <summary>Köprünün en az bir parçası oyunun gerçek köprü nesnesi; değilse yalnızca yükseltilmiş yoldur.</summary>
         public bool IsBridgeAsset { get; }
 
+        /// <summary>Kola girdikten sonraki ilk ayrımda hedefe en kısa yoldan giden taraf.</summary>
+        public SplitSide NextSplit { get; }
+
         /// <summary>Aynı hedefe başka bir çıkış kolundan daha kısa yoldan gidilmiyor.</summary>
         public bool IsShortest { get; internal set; } = true;
 
         /// <summary>Hedefin bulunduğu düğüm (dış bağlantı) veya kenar (diğerleri).</summary>
         public int SourceId { get; }
 
-        public RoadDestination(DestinationKind kind, string name, float distance, int sourceId, float length = 0, bool isHighway = false, bool isCustomName = false, bool isLanding = false, bool isBridgeAsset = false)
+        public RoadDestination(DestinationKind kind, string name, float distance, int sourceId, float length = 0, bool isHighway = false, bool isCustomName = false, bool isLanding = false, bool isBridgeAsset = false,
+            SplitSide nextSplit = SplitSide.None)
         {
             Kind = kind;
             Name = name;
@@ -130,12 +147,13 @@ namespace TurkishSignBuilder.Topology
             IsCustomName = isCustomName;
             IsLanding = isLanding;
             IsBridgeAsset = isBridgeAsset;
+            NextSplit = nextSplit;
         }
 
         /// <summary>Aynı hedefi anlatan kayıtlarda aynıdır.</summary>
         internal (DestinationKind Kind, string Name, int Source) Key => (Kind, Name, Name == null ? SourceId : 0);
 
-        public override string ToString() => FormattableString.Invariant($"{Kind} {Name ?? "?"} @{Distance:0}{(Length > 0 ? $" L{Math.Round(Length)}" : "")}{(IsLanding ? " (landing)" : "")}{(IsShortest ? "" : " (detour)")}");
+        public override string ToString() => FormattableString.Invariant($"{Kind} {Name ?? "?"} @{Distance:0}{(Length > 0 ? $" L{Math.Round(Length)}" : "")}{(IsLanding ? " (landing)" : "")}{(NextSplit == SplitSide.None ? "" : $" (then {NextSplit})")}{(IsShortest ? "" : " (detour)")}");
     }
 
     internal sealed class RoadExit

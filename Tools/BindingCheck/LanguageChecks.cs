@@ -173,6 +173,15 @@ namespace TurkishSignBuilder.Tools
             ((Setting)loaded).SetDefaults();
             Check("reset returns to blue", color.GetValue(loaded).ToString() == "Blue");
 
+            foreach (var name in new[] { "Green", "Blue" })
+            {
+                color.SetValue(loaded, Enum.Parse(color.PropertyType, name));
+                var json = JSON.Dump(loaded);
+                var restarted = Activator.CreateInstance(settingsType, modObject);
+                JSON.WriteInto(JSON.Load(json), ref restarted);
+                Check($"motorway colour {name} is written to the settings file and read back", json.Contains($"\"{color.Name}\"") && json.Contains($"\"{name}\"") && color.GetValue(restarted).ToString() == name);
+            }
+
             var colors = mod.GetType("TurkishSignBuilder.Systems.MotorwayColors", true);
             string Call(string method, string value) => colors.GetMethod(method).Invoke(null, new[] { Enum.Parse(color.PropertyType, value) }).ToString();
             Check("each colour is a road theme and the button switches between them", Call("ToTheme", "Blue") == "StateRoadBlue" && Call("ToTheme", "Green") == "HighwayGreen"

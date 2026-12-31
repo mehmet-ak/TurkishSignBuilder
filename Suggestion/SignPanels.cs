@@ -28,7 +28,7 @@ namespace TurkishSignBuilder.Suggestion
                 var block = GetBlock(GetTheme(target, arm, colours));
                 AddCodes(block, target.Codes);
                 if (target.Text.Length > 0)
-                    block.Destinations.Add(Shorten(target.Text, SignConfig.MaxDestinationLength));
+                    block.Destinations.Add(ToRow(target));
             }
 
             return blocks.Where(b => b.RoadCode.Length > 0 || b.Destinations.Count > 0).Take(SignPanelConfig.MaxBlocks).ToList();
@@ -87,6 +87,9 @@ namespace TurkishSignBuilder.Suggestion
 
             return null;
         }
+
+        /// <summary>Hedefin levhadaki satırı.</summary>
+        public static string ToRow(SignTarget target) => Shorten(target.Text, SignConfig.MaxDestinationLength);
 
         public static string Shorten(string text, int maxLength) => text.Length <= maxLength ? text : text.Substring(0, maxLength).TrimEnd();
 
